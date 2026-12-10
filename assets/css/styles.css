@@ -366,13 +366,19 @@ ul {
 }
 
 .main-nav {
-  margin-left: auto;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
 }
 
 .nav-list {
   display: flex;
   align-items: center;
-  gap: 24px;
+  justify-content: space-evenly;
+  width: 100%;
+  max-width: 880px;
+  gap: 16px;
 }
 
 .nav-link {
@@ -1464,6 +1470,23 @@ ul {
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
+@media (min-width: 1181px) {
+  .top-bar .container,
+  .main-header .container {
+    max-width: 100%;
+    padding: 0 36px;
+  }
+
+  .header-inner {
+    gap: 32px;
+  }
+
+  .nav-list {
+    max-width: 980px;
+    justify-content: space-between;
+  }
+}
+
 @media (min-width: 1280px) {
   .academics-section .container {
     max-width: 1380px;
