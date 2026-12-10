@@ -1052,26 +1052,65 @@ ul {
 }
 
 .admissions-banner {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(135deg, var(--color-primary-dark) 0%, var(--color-primary) 55%, var(--color-primary-mid) 100%);
+  border: 1px solid rgba(246, 224, 141, 0.24);
   border-radius: var(--radius-lg);
-  padding: 34px 40px;
+  padding: 36px 42px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  box-shadow: var(--shadow-float);
+  gap: 28px;
+  box-shadow: 0 18px 40px -12px rgba(7, 76, 89, 0.34);
+}
+
+.admissions-banner::before,
+.admissions-banner::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.admissions-banner::before {
+  width: 260px;
+  height: 260px;
+  top: -120px;
+  right: -60px;
+  background: radial-gradient(circle, rgba(246, 224, 141, 0.16) 0%, rgba(246, 224, 141, 0) 70%);
+}
+
+.admissions-banner::after {
+  width: 200px;
+  height: 200px;
+  bottom: -110px;
+  left: -40px;
+  background: radial-gradient(circle, rgba(14, 143, 163, 0.28) 0%, rgba(14, 143, 163, 0) 72%);
+}
+
+.admissions-banner > * {
+  position: relative;
+  z-index: 1;
 }
 
 .admissions-banner-left {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
 }
 
 .admissions-cap-icon {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
+  padding: 13px;
+  border-radius: 14px;
+  background: rgba(246, 224, 141, 0.14);
+  border: 1px solid rgba(246, 224, 141, 0.32);
   color: var(--color-gold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
@@ -1089,9 +1128,15 @@ ul {
 }
 
 .admissions-subtext {
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 14.5px;
+  line-height: 1.55;
   max-width: 280px;
+}
+
+.admissions-banner .btn-gold {
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
 }
 
 /* ==========================================================================
@@ -1623,8 +1668,20 @@ ul {
 
   .admissions-banner {
     flex-direction: column;
-    align-items: flex-start;
-    padding: 28px 24px;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+    padding: 32px 26px;
+  }
+
+  .admissions-banner-left {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .admissions-subtext {
+    max-width: 440px;
   }
 }
 
@@ -1747,6 +1804,39 @@ ul {
   .section-header-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .admissions-banner-section {
+    padding-top: 32px;
+    padding-bottom: 44px;
+  }
+
+  .admissions-banner {
+    padding: 28px 20px;
+    gap: 14px;
+  }
+
+  .admissions-cap-icon {
+    width: 50px;
+    height: 50px;
+    padding: 11px;
+    border-radius: 12px;
+  }
+
+  .admissions-title {
+    font-size: clamp(1.18rem, 4.9vw, 1.45rem);
+    line-height: 1.24;
+  }
+
+  .admissions-subtext {
+    font-size: 13.5px;
+    line-height: 1.5;
+    max-width: 290px;
+  }
+
+  .admissions-banner .btn-gold {
+    margin-top: 4px;
+    min-width: 196px;
   }
 
   .footer-bottom-inner {
