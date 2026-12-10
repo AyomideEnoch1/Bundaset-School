@@ -1592,12 +1592,16 @@ ul {
   }
 
   .hero-section {
-    height: 420px;
+    height: 360px;
   }
 
   .hero-content {
-    padding-top: 48px;
-    padding-bottom: 92px;
+    padding-top: 40px;
+    padding-bottom: 84px;
+  }
+
+  .hero-dots {
+    bottom: 48px;
   }
 
   .admissions-banner {
@@ -1653,27 +1657,28 @@ ul {
   }
 
   .hero-section {
-    height: 380px;
+    height: 266px;
   }
 
   .hero-content {
     height: 100%;
-    padding-top: 28px;
-    padding-bottom: 68px;
+    padding-top: 22px;
+    padding-bottom: 58px;
   }
 
   .hero-title {
-    font-size: 1.75rem;
-    margin-bottom: 10px;
+    font-size: clamp(1.4rem, 6.6vw, 1.65rem);
+    margin-bottom: 8px;
   }
 
   .hero-subtitle {
-    font-size: 13.5px;
-    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.48;
+    margin-bottom: 12px;
   }
 
   .hero-dots {
-    bottom: 40px;
+    bottom: 35px;
   }
 
   .hero-cta-group {
@@ -1691,7 +1696,7 @@ ul {
   }
 
   .feature-strip-wrapper {
-    margin-top: -28px;
+    margin-top: -22px;
   }
 
   .feature-strip-card {
