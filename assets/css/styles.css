@@ -789,8 +789,8 @@ ul {
    ========================================================================== */
 .academics-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 290px;
-  gap: 32px;
+  grid-template-columns: minmax(0, 1fr) 265px;
+  gap: 28px;
   align-items: center;
 }
 
@@ -804,7 +804,7 @@ ul {
   background-color: var(--color-white);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
-  padding: 28px 20px;
+  padding: 26px 22px;
   text-align: center;
   box-shadow: var(--shadow-card);
   transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
@@ -854,8 +854,8 @@ ul {
 }
 
 .holistic-circle {
-  width: 250px;
-  height: 250px;
+  width: 235px;
+  height: 235px;
   border-radius: 50%;
   overflow: hidden;
   border: 6px solid var(--color-white);
@@ -872,7 +872,7 @@ ul {
 
 .holistic-badge {
   width: 100%;
-  max-width: 310px;
+  max-width: 265px;
   background-color: var(--color-primary);
   color: var(--color-white);
   text-align: center;
@@ -1439,6 +1439,12 @@ ul {
 /* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
+@media (min-width: 1280px) {
+  .academics-section .container {
+    max-width: 1380px;
+  }
+}
+
 @media (max-width: 1100px) {
   .nav-list {
     gap: 16px;
