@@ -149,9 +149,12 @@ ul {
   gap: 8px;
   font-size: 12px;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 13px 22px;
+  min-height: 44px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   transition: transform var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition);
 }
@@ -555,7 +558,7 @@ ul {
   visibility: hidden;
   transition: opacity 0.6s ease, visibility 0.6s ease;
   display: flex;
-  align-items: center;
+  align-items: stretch;
 }
 
 .hero-slide.active {
@@ -588,9 +591,10 @@ ul {
   z-index: 3;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  min-height: 290px;
-  padding-bottom: 36px;
+  justify-content: flex-end;
+  height: 100%;
+  padding-top: 56px;
+  padding-bottom: 108px;
   max-width: var(--container-max);
 }
 
@@ -612,7 +616,6 @@ ul {
 }
 
 .hero-cta-group {
-  margin-top: auto;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -1644,16 +1647,17 @@ ul {
   }
 
   .hero-content {
-    min-height: 265px;
-    padding-bottom: 28px;
+    height: 100%;
+    padding-top: 32px;
+    padding-bottom: 72px;
   }
 
   .hero-title {
-    font-size: 1.95rem;
+    font-size: 1.85rem;
   }
 
   .hero-subtitle {
-    font-size: 14px;
+    font-size: 13.5px;
     margin-bottom: 18px;
   }
 
@@ -1662,7 +1666,8 @@ ul {
   }
 
   .hero-cta-group .btn {
-    padding: 11px 14px;
+    padding: 10px 14px;
+    min-height: 40px;
     font-size: 11px;
   }
 
