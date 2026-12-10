@@ -979,14 +979,15 @@ ul {
    ========================================================================== */
 .gallery-strip {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .gallery-item {
+  width: 100%;
   border-radius: var(--radius-md);
   overflow: hidden;
-  aspect-ratio: 16 / 11;
+  aspect-ratio: 4 / 3;
   box-shadow: var(--shadow-card);
   padding: 0;
   display: block;
@@ -1442,6 +1443,15 @@ ul {
 @media (min-width: 1280px) {
   .academics-section .container {
     max-width: 1380px;
+  }
+
+  .gallery-section .container {
+    max-width: 1420px;
+  }
+
+  .gallery-item {
+    aspect-ratio: auto;
+    height: 235px;
   }
 }
 
