@@ -2096,6 +2096,24 @@ ul {
 }
 
 @media (max-width: 640px) {
+  .page-banner {
+    padding: 40px 0 36px;
+  }
+
+  .gallery-filters {
+    gap: 8px;
+  }
+
+  .filter-btn {
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+
+  .contact-panel,
+  .form-card {
+    padding: 22px 18px;
+  }
+
   .cards-grid-3,
   .cards-grid-4,
   .gallery-grid-full {
