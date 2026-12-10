@@ -1731,28 +1731,29 @@ ul {
   }
 
   .hero-section {
-    height: 266px;
+    height: 348px;
   }
 
   .hero-content {
     height: 100%;
-    padding-top: 22px;
-    padding-bottom: 58px;
+    padding-top: 38px;
+    padding-bottom: 70px;
   }
 
   .hero-title {
-    font-size: clamp(1.4rem, 6.6vw, 1.65rem);
-    margin-bottom: 8px;
-  }
-
-  .hero-subtitle {
-    font-size: 13px;
-    line-height: 1.48;
+    font-size: clamp(1.75rem, 7.8vw, 2.15rem);
+    line-height: 1.15;
     margin-bottom: 12px;
   }
 
+  .hero-subtitle {
+    font-size: 15px;
+    line-height: 1.55;
+    margin-bottom: 16px;
+  }
+
   .hero-dots {
-    bottom: 35px;
+    bottom: 42px;
   }
 
   .hero-cta-group {
@@ -1760,9 +1761,9 @@ ul {
   }
 
   .hero-cta-group .btn {
-    padding: 10px 14px;
-    min-height: 40px;
-    font-size: 11px;
+    padding: 11px 15px;
+    min-height: 42px;
+    font-size: 11.5px;
   }
 
   .hero-arrow {
@@ -1770,7 +1771,7 @@ ul {
   }
 
   .feature-strip-wrapper {
-    margin-top: -22px;
+    margin-top: -26px;
   }
 
   .feature-strip-card {
