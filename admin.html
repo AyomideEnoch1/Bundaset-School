@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin &amp; CMS | Bundaset Junior School</title>
+  <link rel="icon" type="image/png" href="assets/images/bundaset-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/admin.css" />
+</head>
+<body>
+
+  <!-- =========================================================
+       LOGIN VIEW
+       ========================================================= -->
+  <div class="auth-shell" id="login-view">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="assets/images/bundaset-logo.png" alt="Bundaset School Crest" />
+        <div>
+          <span class="auth-eyebrow">BUNDASET JUNIOR SCHOOL</span>
+          <h1>Admin &amp; Content Portal</h1>
+        </div>
+      </div>
+
+      <p class="auth-desc">
+        Sign in to manage website content, images, branding colors, news, admissions, and parent enquiries.
+      </p>
+
+      <form id="admin-login-form" class="admin-form">
+        <div class="field">
+          <label for="login-email">Admin Email</label>
+          <input id="login-email" type="email" value="admin@bundaset.edu" placeholder="admin@bundaset.edu" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" placeholder="Enter admin password" required />
+        </div>
+        <button type="submit" class="btn-butter w-full">Sign In to CMS →</button>
+        <p class="form-error" id="login-error" role="alert"></p>
+      </form>
+
+      <div class="auth-hint">
+        <strong>Default Credentials:</strong><br />
+        Email: <code>admin@bundaset.edu</code> &bull; Password: <code>BundasetAdmin2026!</code>
+        <span>(You can change this anytime under Account &amp; Security.)</span>
+      </div>
+
+      <a href="index.html" class="back-site-link">← Return to Public Website</a>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       ADMIN WORKSPACE
+       ========================================================= -->
+  <div class="admin-shell" id="dashboard-view" hidden>
+    <!-- Sidebar -->
+    <aside class="admin-sidebar" id="admin-sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/images/bundaset-logo.png" alt="Bundaset Crest" />
+        <div>
+          <strong>BUNDASET</strong>
+          <span>CMS PORTAL</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="CMS Sections">
+        <button type="button" class="nav-item active" data-tab="overview">
+          <span class="nav-dot"></span> Overview
+        </button>
+        <button type="button" class="nav-item" data-tab="branding">
+          <span class="nav-dot"></span> Branding &amp; Theme
+        </button>
+        <button type="button" class="nav-item" data-tab="hero">
+          <span class="nav-dot"></span> Hero &amp; Highlights
+        </button>
+        <button type="button" class="nav-item" data-tab="about">
+          <span class="nav-dot"></span> Welcome &amp; About
+        </button>
+        <button type="button" class="nav-item" data-tab="academics">
+          <span class="nav-dot"></span> Academics &amp; Calendar
+        </button>
+        <button type="button" class="nav-item" data-tab="facilities">
+          <span class="nav-dot"></span> Facilities
+        </button>
+        <button type="button" class="nav-item" data-tab="gallery">
+          <span class="nav-dot"></span> Gallery
+        </button>
+        <button type="button" class="nav-item" data-tab="admissions">
+          <span class="nav-dot"></span> Admissions &amp; Fees
+        </button>
+        <button type="button" class="nav-item" data-tab="news">
+          <span class="nav-dot"></span> News &amp; Events
+        </button>
+        <button type="button" class="nav-item" data-tab="inbox">
+          <span class="nav-dot"></span> Inbox &amp; Enquiries
+          <span class="nav-badge" id="inbox-badge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="security">
+          <span class="nav-dot"></span> Account &amp; Security
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="index.html" target="_blank" rel="noopener" class="sidebar-link-btn">View Live Site ↗</a>
+        <button type="button" id="logout-btn" class="sidebar-logout-btn">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="topbar-left">
+          <button type="button" id="sidebar-toggle" class="sidebar-toggle" aria-label="Toggle navigation">☰</button>
+          <div>
+            <h2 id="active-tab-title">Overview</h2>
+            <p id="active-tab-subtitle">Live snapshot of Bundaset School content and parent submissions.</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="dirty-pill" id="dirty-indicator">All changes saved</span>
+          <button type="button" id="save-all-btn" class="btn-butter">Save Changes</button>
+        </div>
+      </header>
+
+      <div class="admin-content" id="admin-panels">
+        <!-- Panels rendered cleanly by assets/js/admin.js -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Media Library Modal -->
+  <div class="modal-overlay" id="media-modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="media-modal-title">
+      <div class="modal-head">
+        <h3 id="media-modal-title">Select or Upload Image</h3>
+        <button type="button" id="close-media-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="media-upload-bar">
+        <label class="btn-turquoise upload-label">
+          Upload New Image
+          <input type="file" id="media-file-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+        </label>
+        <span class="muted-note">Supports PNG, JPG, WEBP, GIF up to 5 MB.</span>
+      </div>
+      <div class="media-grid" id="media-grid"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="assets/js/admin.js"></script>
+</body>
+</html>

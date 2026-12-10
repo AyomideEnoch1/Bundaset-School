@@ -1,0 +1,1242 @@
+/**
+ * Bundaset Junior School — Admin & Content Management Portal
+ */
+(function () {
+  "use strict";
+
+  const state = {
+    cms: null,
+    submissions: { admissions: [], contacts: [], newsletter: [] },
+    media: [],
+    user: null,
+    activeTab: "overview",
+    inboxTab: "admissions",
+    dirty: false,
+    mediaCallback: null,
+  };
+
+  const TAB_META = {
+    overview: ["Overview", "Live snapshot of Bundaset School content and parent submissions."],
+    branding: ["Branding & Theme", "School name, logo, motto, contact details, social links, and Turquoise/Butter palette."],
+    hero: ["Hero & Highlights", "Manage homepage hero carousel slides and the 5-card highlights strip."],
+    about: ["Welcome & About", "Edit homepage welcome section, stats, and full About Us page content."],
+    academics: ["Academics & Calendar", "Manage pillars, Holistic Growth, Academic Wings, and Term Calendar."],
+    facilities: ["Facilities", "Edit infrastructure cards, detail pages, and campus care highlights."],
+    gallery: ["Gallery", "Upload campus photos, assign categories, and select homepage featured photos."],
+    admissions: ["Admissions & Fees", "Update Admissions CTA banner, enrollment steps, fee table, and documents."],
+    news: ["News & Events", "Publish school announcements and upcoming events shown on every page."],
+    inbox: ["Inbox & Enquiries", "Review admission enquiries, contact messages, and newsletter subscribers."],
+    security: ["Account & Security", "Change admin password or restore default website content."],
+  };
+
+  /* ---------------------------------------------------------
+     Helpers
+     --------------------------------------------------------- */
+  function esc(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function toast(message, isError = false) {
+    const stack = document.getElementById("toast-stack");
+    const el = document.createElement("div");
+    el.className = `toast${isError ? " error" : ""}`;
+    el.textContent = message;
+    stack.appendChild(el);
+    window.setTimeout(() => el.remove(), 3600);
+  }
+
+  async function api(url, options = {}) {
+    const res = await fetch(url, {
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  function setDirty(isDirty) {
+    state.dirty = isDirty;
+    const pill = document.getElementById("dirty-indicator");
+    if (!pill) return;
+    pill.textContent = isDirty ? "Unsaved changes" : "All changes saved";
+    pill.classList.toggle("unsaved", isDirty);
+  }
+
+  function getByPath(obj, pathStr) {
+    return pathStr.split(".").reduce((acc, part) => (acc == null ? undefined : acc[part]), obj);
+  }
+
+  function setByPath(obj, pathStr, value) {
+    const parts = pathStr.split(".");
+    let cur = obj;
+    for (let i = 0; i < parts.length - 1; i++) {
+      if (cur[parts[i]] == null) cur[parts[i]] = {};
+      cur = cur[parts[i]];
+    }
+    cur[parts[parts.length - 1]] = value;
+  }
+
+  function updateInboxBadge() {
+    const newAdm = (state.submissions.admissions || []).filter((x) => x.status === "New").length;
+    const newMsg = (state.submissions.contacts || []).filter((x) => x.status === "New").length;
+    const badge = document.getElementById("inbox-badge");
+    if (badge) badge.textContent = String(newAdm + newMsg);
+  }
+
+  /* ---------------------------------------------------------
+     Reusable UI Field Builders
+     --------------------------------------------------------- */
+  function fieldText(path, label, type = "text", placeholder = "") {
+    const val = getByPath(state.cms, path) ?? "";
+    return `
+      <div class="field">
+        <label>${esc(label)}</label>
+        <input type="${type}" data-bind="${esc(path)}" value="${esc(val)}" placeholder="${esc(placeholder)}" />
+      </div>`;
+  }
+
+  function fieldTextarea(path, label) {
+    const val = getByPath(state.cms, path) ?? "";
+    return `
+      <div class="field">
+        <label>${esc(label)}</label>
+        <textarea data-bind="${esc(path)}">${esc(val)}</textarea>
+      </div>`;
+  }
+
+  function fieldLines(path, label) {
+    const arr = getByPath(state.cms, path) || [];
+    return `
+      <div class="field">
+        <label>${esc(label)} (one item per line)</label>
+        <textarea data-bind-lines="${esc(path)}">${esc(arr.join("\n"))}</textarea>
+      </div>`;
+  }
+
+  function fieldColor(path, label) {
+    const val = getByPath(state.cms, path) || "#0B6A7B";
+    return `
+      <div class="field">
+        <label>${esc(label)}</label>
+        <div class="color-field">
+          <input type="color" data-color-picker="${esc(path)}" value="${esc(val)}" />
+          <input type="text" data-bind="${esc(path)}" value="${esc(val)}" />
+        </div>
+      </div>`;
+  }
+
+  function fieldImage(path, label) {
+    const val = getByPath(state.cms, path) || "";
+    return `
+      <div class="field">
+        <label>${esc(label)}</label>
+        <div class="image-field">
+          <img src="${esc(val)}" alt="${esc(label)}" class="image-thumb" data-preview="${esc(path)}" />
+          <div class="image-field-controls">
+            <input type="text" data-bind="${esc(path)}" value="${esc(val)}" placeholder="assets/images/..." />
+            <div class="image-btn-row">
+              <button type="button" class="btn-outline" data-pick-media="${esc(path)}">Choose / Upload Image</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------
+     Tab Renderers
+     --------------------------------------------------------- */
+  function renderOverview() {
+    const c = state.cms;
+    const s = state.submissions;
+    const newEnquiries = (s.admissions || []).filter((x) => x.status === "New").length;
+    const newContacts = (s.contacts || []).filter((x) => x.status === "New").length;
+    const publishedNews = (c.news || []).filter((n) => n.published).length;
+
+    return `
+      <div class="grid-4">
+        <div class="kpi-card highlight">
+          <div class="kpi-label">Admission Enquiries</div>
+          <div class="kpi-value">${(s.admissions || []).length}</div>
+          <div class="kpi-sub">${newEnquiries} new awaiting review</div>
+        </div>
+        <div class="kpi-card highlight">
+          <div class="kpi-label">Contact Messages</div>
+          <div class="kpi-value">${(s.contacts || []).length}</div>
+          <div class="kpi-sub">${newContacts} unread messages</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Newsletter Subscribers</div>
+          <div class="kpi-value">${(s.newsletter || []).length}</div>
+          <div class="kpi-sub">Active parent mailing list</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Gallery &amp; News</div>
+          <div class="kpi-value">${(c.gallery || []).items.length} / ${publishedNews}</div>
+          <div class="kpi-sub">Photos / published notices</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h3>Website Content Coverage</h3>
+            <p>All 7 public pages pull directly from this CMS in real time.</p>
+          </div>
+          <a href="index.html" target="_blank" rel="noopener" class="btn-turquoise">Open Public Site ↗</a>
+        </div>
+        <div class="grid-3">
+          <div class="sub-card">
+            <div class="sub-card-title">Branding &amp; Theme</div>
+            <p>Active School: <strong>${esc(c.site.fullName)}</strong><br/>Motto: <em>${esc(c.site.motto)}</em></p>
+            <button type="button" class="btn-outline" data-jump-tab="branding">Edit Branding →</button>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Hero, Academics &amp; Facilities</div>
+            <p>${c.heroSlides.length} hero slides &bull; ${c.academics.wings.length} school wings &bull; ${c.facilities.items.length} core facilities</p>
+            <button type="button" class="btn-outline" data-jump-tab="hero">Manage Sections →</button>
+          </div>
+          <div class="sub-card">
+            <div class="sub-card-title">Parent Submissions</div>
+            <p>Review admission enquiries, contact messages, and newsletter signups in one inbox.</p>
+            <button type="button" class="btn-outline" data-jump-tab="inbox">Open Inbox →</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderBranding() {
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>School Identity &amp; Logo</h3><p>Updates the navbar, footer, page titles, and school motto across all 7 pages.</p></div>
+        </div>
+        <div class="grid-2">
+          ${fieldText("site.name", "Header Brand Name")}
+          ${fieldText("site.subtitle", "Header Subtitle")}
+          ${fieldText("site.fullName", "Full School Name")}
+          ${fieldText("site.motto", "School Motto")}
+        </div>
+        <div style="margin-top:16px;">${fieldImage("site.logo", "School Crest / Logo")}</div>
+        <div class="grid-2" style="margin-top:16px;">
+          ${fieldTextarea("site.footerTagline", "Footer Brand Tagline")}
+          ${fieldText("site.copyright", "Footer Copyright Text")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Contact Details &amp; Social Links</h3><p>Updates the top bar, Contact Us page, and footer across every page.</p></div>
+        </div>
+        <div class="grid-2">
+          ${fieldText("site.phone", "Phone Number")}
+          ${fieldText("site.email", "Email Address", "email")}
+          ${fieldText("site.addressShort", "Top Bar Short Address")}
+          ${fieldText("site.officeHours", "Footer Office Hours")}
+        </div>
+        <div class="grid-2" style="margin-top:16px;">
+          ${fieldTextarea("site.addressFull", "Full Campus Address (Contact Page)")}
+          ${fieldTextarea("site.contactHoursDetail", "Detailed Office Hours (Contact Page)")}
+        </div>
+        <div style="margin-top:16px;">${fieldTextarea("site.mapNote", "Campus Map Notice / Placeholder Text")}</div>
+        <div class="grid-4" style="margin-top:16px;">
+          ${fieldText("site.socials.facebook", "Facebook URL")}
+          ${fieldText("site.socials.youtube", "YouTube URL")}
+          ${fieldText("site.socials.instagram", "Instagram URL")}
+          ${fieldText("site.socials.linkedin", "LinkedIn URL")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Turquoise Blue &amp; Butter Theme Colors</h3><p>Live CSS theme tokens applied across all public pages.</p></div>
+          <button type="button" class="btn-outline" id="reset-theme-btn">Restore Default Turquoise &amp; Butter</button>
+        </div>
+        <div class="grid-3">
+          ${fieldColor("site.theme.primaryDark", "Deep Turquoise (Footer Bottom)")}
+          ${fieldColor("site.theme.primary", "Primary Turquoise (Header/Footer/Banners)")}
+          ${fieldColor("site.theme.primaryMid", "Mid Turquoise (Gradients)")}
+          ${fieldColor("site.theme.primaryAccent", "Turquoise Accent (Icons/Links)")}
+          ${fieldColor("site.theme.primarySoft", "Soft Turquoise Tint")}
+          ${fieldColor("site.theme.tintedBg", "Alternating Section Background")}
+          ${fieldColor("site.theme.butter", "Butter Primary (Buttons/Highlights)")}
+          ${fieldColor("site.theme.butterHover", "Butter Hover")}
+          ${fieldColor("site.theme.butterText", "Text Color on Butter")}
+        </div>
+      </div>`;
+  }
+
+  function renderHero() {
+    const slidesHtml = state.cms.heroSlides
+      .map(
+        (slide, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <span class="sub-card-title">Slide ${idx + 1}</span>
+          <div class="sub-card-actions">
+            <button type="button" class="btn-outline" data-move-array="heroSlides" data-index="${idx}" data-dir="-1">↑</button>
+            <button type="button" class="btn-outline" data-move-array="heroSlides" data-index="${idx}" data-dir="1">↓</button>
+            <button type="button" class="btn-danger" data-del-array="heroSlides" data-index="${idx}">Delete</button>
+          </div>
+        </div>
+        ${fieldImage(`heroSlides.${idx}.image`, "Slide Background Photo")}
+        <div class="grid-3">
+          ${fieldText(`heroSlides.${idx}.titlePrefix`, "Headline Line 1")}
+          ${fieldText(`heroSlides.${idx}.titleHighlightPrefix`, "Line 2 Prefix")}
+          ${fieldText(`heroSlides.${idx}.titleHighlight`, "Butter Highlight Word")}
+        </div>
+        ${fieldTextarea(`heroSlides.${idx}.subtitle`, "Slide Subtitle")}
+        <div class="grid-3">
+          ${fieldText(`heroSlides.${idx}.primaryCtaText`, "Primary Button Label")}
+          ${fieldText(`heroSlides.${idx}.secondaryCtaText`, "Secondary Button Label")}
+          ${fieldText(`heroSlides.${idx}.secondaryCtaHref`, "Secondary Button Link")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    const highlightsHtml = state.cms.highlights
+      .map(
+        (item, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-title">Highlight #${idx + 1}</div>
+        <div class="grid-2">
+          ${fieldText(`highlights.${idx}.title`, "Title")}
+          ${fieldText(`highlights.${idx}.description`, "Short Description")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Homepage Hero Carousel</h3><p>Slides shown at the top of index.html.</p></div>
+          <button type="button" class="btn-turquoise" id="add-hero-slide">+ Add Slide</button>
+        </div>
+        <div class="item-stack">${slidesHtml}</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>5-Card Floating Feature Strip</h3><p>Horizontal strip directly beneath the hero banner.</p></div>
+        </div>
+        <div class="item-stack">${highlightsHtml}</div>
+      </div>`;
+  }
+
+  function renderAbout() {
+    const statsHtml = state.cms.homeWelcome.stats
+      .map(
+        (_, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-title">Stat #${idx + 1}</div>
+        <div class="grid-2">
+          ${fieldText(`homeWelcome.stats.${idx}.value`, "Stat Value")}
+          ${fieldText(`homeWelcome.stats.${idx}.label`, "Stat Label")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Homepage Welcome Section</h3><p>Introduces Bundaset School and key junior-school stats.</p></div>
+        </div>
+        <div class="grid-2">
+          ${fieldText("homeWelcome.eyebrow", "Eyebrow Label")}
+          ${fieldText("homeWelcome.title", "Heading")}
+        </div>
+        <div style="margin-top:14px;">${fieldTextarea("homeWelcome.description", "Welcome Description")}</div>
+        <div style="margin-top:14px;">${fieldImage("homeWelcome.image", "Welcome Campus Photo")}</div>
+        <div class="grid-2" style="margin-top:16px;">${statsHtml}</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>About Us Page (about.html)</h3><p>Story, motto callout, Mission/Vision/Values, and Leadership Message.</p></div>
+        </div>
+        <div class="grid-2">
+          ${fieldText("aboutPage.bannerTitle", "Page Banner Title")}
+          ${fieldText("aboutPage.bannerSubtitle", "Page Banner Subtitle")}
+          ${fieldText("aboutPage.storyEyebrow", "Story Eyebrow")}
+          ${fieldText("aboutPage.storyTitle", "Story Heading")}
+        </div>
+        <div style="margin-top:14px;">${fieldText("aboutPage.storyQuote", "Motto Quote Banner")}</div>
+        <div class="grid-2" style="margin-top:14px;">
+          ${fieldTextarea("aboutPage.storyParagraph1", "Story Paragraph 1")}
+          ${fieldTextarea("aboutPage.storyParagraph2", "Story Paragraph 2")}
+        </div>
+        <div style="margin-top:14px;">${fieldLines("aboutPage.storyChecklist", "Story Checklist Bullets")}</div>
+        <div style="margin-top:14px;">${fieldImage("aboutPage.storyImage", "About Story Photo")}</div>
+        <div class="grid-3" style="margin-top:16px;">
+          ${fieldTextarea("aboutPage.mission", "Our Mission")}
+          ${fieldTextarea("aboutPage.vision", "Our Vision")}
+          ${fieldTextarea("aboutPage.values", "Core Values")}
+        </div>
+        <div class="grid-2" style="margin-top:16px;">
+          ${fieldText("aboutPage.leadershipTitle", "Leadership Heading")}
+          ${fieldImage("aboutPage.leadershipImage", "Leadership Photo")}
+        </div>
+        <div class="grid-2" style="margin-top:14px;">
+          ${fieldTextarea("aboutPage.leadershipQuote", "Leadership Quote")}
+          ${fieldTextarea("aboutPage.leadershipBody", "Leadership Closing Paragraph")}
+        </div>
+      </div>`;
+  }
+
+  function renderAcademics() {
+    const pillarsHtml = state.cms.academics.pillars
+      .map(
+        (_, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-title">Homepage Card #${idx + 1}</div>
+        ${fieldText(`academics.pillars.${idx}.title`, "Card Title")}
+        ${fieldTextarea(`academics.pillars.${idx}.description`, "Card Description")}
+      </div>`
+      )
+      .join("");
+
+    const wingsHtml = state.cms.academics.wings
+      .map(
+        (wing, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-title">${esc(wing.title)}</div>
+        <div class="grid-2">
+          ${fieldText(`academics.wings.${idx}.eyebrow`, "Age Group Eyebrow")}
+          ${fieldText(`academics.wings.${idx}.title`, "Wing Title")}
+        </div>
+        ${fieldTextarea(`academics.wings.${idx}.description`, "Wing Description")}
+        ${fieldImage(`academics.wings.${idx}.image`, "Wing Photo")}
+        ${fieldLines(`academics.wings.${idx}.bullets`, "Key Highlights")}
+      </div>`
+      )
+      .join("");
+
+    const calHtml = state.cms.academics.calendar
+      .map(
+        (_, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <span class="sub-card-title">Term Row #${idx + 1}</span>
+          <button type="button" class="btn-danger" data-del-array="academics.calendar" data-index="${idx}">Delete</button>
+        </div>
+        <div class="grid-3">
+          ${fieldText(`academics.calendar.${idx}.term`, "Term Name")}
+          ${fieldText(`academics.calendar.${idx}.dates`, "Date Range")}
+          ${fieldText(`academics.calendar.${idx}.milestones`, "Key Milestones")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Homepage Academics &amp; Holistic Growth</h3><p>Controls the 4 cards and circular collage on index.html.</p></div>
+        </div>
+        <div class="grid-2">
+          ${fieldText("academics.homeEyebrow", "Section Eyebrow")}
+          ${fieldText("academics.homeTitle", "Section Heading")}
+        </div>
+        <div class="grid-2" style="margin-top:16px;">${pillarsHtml}</div>
+        <div class="grid-2" style="margin-top:16px;">
+          ${fieldText("academics.holisticTitle", "Holistic Card Title")}
+          ${fieldText("academics.holisticSubtitle", "Holistic Card Subtitle")}
+        </div>
+        <div style="margin-top:14px;">${fieldImage("academics.holisticImage", "Holistic Growth Circle Photo")}</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Academics Page Wings (academics.html)</h3><p>Early Years, Kindergarten, and Primary School sections.</p></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          ${fieldText("academics.pageBannerTitle", "Page Banner Title")}
+          ${fieldText("academics.pageBannerSubtitle", "Page Banner Subtitle")}
+        </div>
+        <div class="item-stack">${wingsHtml}</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>School Term Calendar</h3><p>Displayed on academics.html#calendar.</p></div>
+          <button type="button" class="btn-turquoise" id="add-calendar-row">+ Add Term</button>
+        </div>
+        <div class="item-stack">${calHtml}</div>
+      </div>`;
+  }
+
+  function renderFacilities() {
+    const itemsHtml = state.cms.facilities.items
+      .map(
+        (item, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-title">${esc(item.title)}</div>
+        <div class="grid-3">
+          ${fieldText(`facilities.items.${idx}.eyebrow`, "Eyebrow")}
+          ${fieldText(`facilities.items.${idx}.title`, "Card Title (Home)")}
+          ${fieldText(`facilities.items.${idx}.detailTitle`, "Detail Heading (Facilities Page)")}
+        </div>
+        <div class="grid-2">
+          ${fieldTextarea(`facilities.items.${idx}.shortDesc`, "Short Card Summary (Home)")}
+          ${fieldTextarea(`facilities.items.${idx}.detailDesc`, "Full Description (Facilities Page)")}
+        </div>
+        ${fieldImage(`facilities.items.${idx}.image`, "Facility Photo")}
+        ${fieldLines(`facilities.items.${idx}.bullets`, "Facility Highlights")}
+      </div>`
+      )
+      .join("");
+
+    const careHtml = state.cms.facilities.campusCare
+      .map(
+        (_, idx) => `
+      <div class="sub-card">
+        ${fieldText(`facilities.campusCare.${idx}.title`, `Care Card #${idx + 1} Title`)}
+        ${fieldTextarea(`facilities.campusCare.${idx}.description`, "Description")}
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Campus Facilities &amp; Infrastructure</h3><p>Syncs with the 4 cards on index.html and full sections on facilities.html.</p></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          ${fieldText("facilities.homeTitle", "Home Section Heading")}
+          ${fieldText("facilities.pageBannerTitle", "Facilities Page Banner Title")}
+        </div>
+        <div class="item-stack">${itemsHtml}</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div><h3>Safety, Health &amp; Outdoor Play Cards</h3></div></div>
+        <div class="grid-3">${careHtml}</div>
+      </div>`;
+  }
+
+  function renderGallery() {
+    const itemsHtml = state.cms.gallery.items
+      .map(
+        (item, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <span class="sub-card-title">Photo #${idx + 1}</span>
+          <div class="sub-card-actions">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--turq-dark);">
+              <input type="checkbox" data-bind-check="gallery.items.${idx}.featured" ${item.featured ? "checked" : ""} />
+              Featured on Homepage
+            </label>
+            <button type="button" class="btn-danger" data-del-array="gallery.items" data-index="${idx}">Delete</button>
+          </div>
+        </div>
+        ${fieldImage(`gallery.items.${idx}.image`, "Gallery Image")}
+        <div class="grid-3">
+          ${fieldText(`gallery.items.${idx}.caption`, "Photo Caption")}
+          <div class="field">
+            <label>Filter Category</label>
+            <select data-bind="gallery.items.${idx}.category" data-sync-cat-label="gallery.items.${idx}.categoryLabel">
+              <option value="learning" ${item.category === "learning" ? "selected" : ""}>Classrooms &amp; STEM</option>
+              <option value="campus" ${item.category === "campus" ? "selected" : ""}>Campus &amp; Play</option>
+              <option value="sports" ${item.category === "sports" ? "selected" : ""}>Sports &amp; Martial Arts</option>
+              <option value="arts" ${item.category === "arts" ? "selected" : ""}>Reading &amp; Arts</option>
+            </select>
+          </div>
+          ${fieldText(`gallery.items.${idx}.categoryLabel`, "Category Display Tag")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Student Life &amp; Campus Gallery</h3><p>First 5 featured photos appear on index.html; all photos appear on gallery.html.</p></div>
+          <button type="button" class="btn-turquoise" id="add-gallery-item">+ Add Gallery Photo</button>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          ${fieldText("gallery.homeTitle", "Homepage Gallery Heading")}
+          ${fieldText("gallery.pageBannerSubtitle", "Gallery Page Subtitle")}
+        </div>
+        <div class="item-stack">${itemsHtml}</div>
+      </div>`;
+  }
+
+  function renderAdmissions() {
+    const stepsHtml = state.cms.admissions.steps
+      .map(
+        (_, idx) => `
+      <div class="sub-card">
+        <div class="grid-3">
+          ${fieldText(`admissions.steps.${idx}.num`, "Step #")}
+          ${fieldText(`admissions.steps.${idx}.title`, "Step Title")}
+          ${fieldText(`admissions.steps.${idx}.description`, "Step Description")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    const feesHtml = state.cms.admissions.feeRows
+      .map(
+        (_, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <span class="sub-card-title">Program Row #${idx + 1}</span>
+          <button type="button" class="btn-danger" data-del-array="admissions.feeRows" data-index="${idx}">Delete</button>
+        </div>
+        <div class="grid-4">
+          ${fieldText(`admissions.feeRows.${idx}.program`, "Class / Program")}
+          ${fieldText(`admissions.feeRows.${idx}.age`, "Age Eligibility")}
+          ${fieldText(`admissions.feeRows.${idx}.ratio`, "Class Ratio")}
+          ${fieldText(`admissions.feeRows.${idx}.fee`, "Term Tuition")}
+        </div>
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header"><div><h3>Admissions CTA Banner (Shown Across Pages)</h3></div></div>
+        <div class="grid-4">
+          ${fieldText("admissions.ctaTitleLine1", "Banner Line 1")}
+          ${fieldText("admissions.ctaTitleLine2", "Banner Line 2")}
+          ${fieldText("admissions.ctaSubtitle", "Center Subtext")}
+          ${fieldText("admissions.ctaButtonText", "Button Label")}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header"><div><h3>4-Step Enrollment Process</h3></div></div>
+        <div class="item-stack">${stepsHtml}</div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Class Eligibility &amp; Fee Structure</h3><p>Displayed on admissions.html#fees.</p></div>
+          <button type="button" class="btn-turquoise" id="add-fee-row">+ Add Program Row</button>
+        </div>
+        <div class="item-stack">${feesHtml}</div>
+        <div style="margin-top:16px;">${fieldLines("admissions.documents", "Required Admission Documents")}</div>
+      </div>`;
+  }
+
+  function renderNews() {
+    const newsHtml = (state.cms.news || [])
+      .map(
+        (item, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <span class="sub-card-title">${esc(item.title || `Item #${idx + 1}`)}</span>
+          <div class="sub-card-actions">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;">
+              <input type="checkbox" data-bind-check="news.${idx}.published" ${item.published ? "checked" : ""} />
+              Published
+            </label>
+            <button type="button" class="btn-danger" data-del-array="news" data-index="${idx}">Delete</button>
+          </div>
+        </div>
+        <div class="grid-3">
+          ${fieldText(`news.${idx}.title`, "Headline")}
+          ${fieldText(`news.${idx}.date`, "Date", "date")}
+          ${fieldText(`news.${idx}.category`, "Category (e.g. Event, Admissions)")}
+        </div>
+        ${fieldTextarea(`news.${idx}.summary`, "Summary")}
+      </div>`
+      )
+      .join("");
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>News &amp; Upcoming Events</h3><p>Published items appear dynamically when visitors click News &amp; Events on any page.</p></div>
+          <button type="button" class="btn-turquoise" id="add-news-item">+ Add Announcement</button>
+        </div>
+        <div class="item-stack">${newsHtml || `<p class="muted-note">No announcements yet.</p>`}</div>
+      </div>`;
+  }
+
+  function renderInbox() {
+    const tab = state.inboxTab;
+    const adm = state.submissions.admissions || [];
+    const con = state.submissions.contacts || [];
+    const nws = state.submissions.newsletter || [];
+
+    let tableHtml = "";
+    if (tab === "admissions") {
+      tableHtml = adm.length
+        ? `<table class="admin-table">
+            <thead><tr><th>Date</th><th>Parent / Child</th><th>Class</th><th>Contact</th><th>Status &amp; Notes</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${adm
+                .map(
+                  (r) => `<tr>
+                    <td>${esc(new Date(r.createdAt).toLocaleDateString())}</td>
+                    <td><strong>${esc(r.parentName)}</strong>${r.childName ? `<br/><small>Child: ${esc(r.childName)}</small>` : ""}${r.message ? `<br/><small style="color:var(--muted)">"${esc(r.message)}"</small>` : ""}</td>
+                    <td>${esc(r.grade)}</td>
+                    <td>${esc(r.phone)}<br/><small>${esc(r.email)}</small></td>
+                    <td>
+                      <select class="status-select" data-sub-status="admissions" data-id="${esc(r.id)}">
+                        ${["New", "Contacted", "Tour Scheduled", "Enrolled", "Archived"]
+                          .map((st) => `<option ${r.status === st ? "selected" : ""}>${st}</option>`)
+                          .join("")}
+                      </select>
+                      <input type="text" placeholder="Admin note..." value="${esc(r.notes || "")}" data-sub-note="admissions" data-id="${esc(r.id)}" style="margin-top:6px;width:100%;padding:5px 8px;border:1px solid #CBD5E1;border-radius:5px;font-size:12px;" />
+                    </td>
+                    <td><button type="button" class="btn-danger" data-del-sub="admissions" data-id="${esc(r.id)}">Delete</button></td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>`
+        : `<p style="padding:20px;" class="muted-note">No admission enquiries yet. Enquiries submitted on index.html or admissions.html will appear here.</p>`;
+    } else if (tab === "contacts") {
+      tableHtml = con.length
+        ? `<table class="admin-table">
+            <thead><tr><th>Date</th><th>Sender</th><th>Subject &amp; Message</th><th>Status &amp; Notes</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${con
+                .map(
+                  (r) => `<tr>
+                    <td>${esc(new Date(r.createdAt).toLocaleDateString())}</td>
+                    <td><strong>${esc(r.name)}</strong><br/><small>${esc(r.phone)}</small><br/><small>${esc(r.email)}</small></td>
+                    <td><strong>${esc(r.subject || "General")}</strong><br/><span>${esc(r.message)}</span></td>
+                    <td>
+                      <select class="status-select" data-sub-status="contacts" data-id="${esc(r.id)}">
+                        ${["New", "Replied", "Resolved", "Archived"]
+                          .map((st) => `<option ${r.status === st ? "selected" : ""}>${st}</option>`)
+                          .join("")}
+                      </select>
+                      <input type="text" placeholder="Admin note..." value="${esc(r.notes || "")}" data-sub-note="contacts" data-id="${esc(r.id)}" style="margin-top:6px;width:100%;padding:5px 8px;border:1px solid #CBD5E1;border-radius:5px;font-size:12px;" />
+                    </td>
+                    <td><button type="button" class="btn-danger" data-del-sub="contacts" data-id="${esc(r.id)}">Delete</button></td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>`
+        : `<p style="padding:20px;" class="muted-note">No contact messages yet.</p>`;
+    } else {
+      tableHtml = nws.length
+        ? `<table class="admin-table">
+            <thead><tr><th>Subscribed Date</th><th>Email Address</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+              ${nws
+                .map(
+                  (r) => `<tr>
+                    <td>${esc(new Date(r.createdAt).toLocaleDateString())}</td>
+                    <td><strong>${esc(r.email)}</strong></td>
+                    <td>${esc(r.status || "Active")}</td>
+                    <td><button type="button" class="btn-danger" data-del-sub="newsletter" data-id="${esc(r.id)}">Remove</button></td>
+                  </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>`
+        : `<p style="padding:20px;" class="muted-note">No newsletter subscribers yet.</p>`;
+    }
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Parent Submissions &amp; Leads</h3><p>Connected directly to the Admission Modal, Admissions Page, Contact Page, and Footer Newsletter.</p></div>
+          <button type="button" class="btn-outline" id="export-csv-btn">Export CSV ↓</button>
+        </div>
+
+        <div class="subtabs">
+          <button type="button" class="subtab-btn ${tab === "admissions" ? "active" : ""}" data-inbox-tab="admissions">Admission Enquiries (${adm.length})</button>
+          <button type="button" class="subtab-btn ${tab === "contacts" ? "active" : ""}" data-inbox-tab="contacts">Contact Messages (${con.length})</button>
+          <button type="button" class="subtab-btn ${tab === "newsletter" ? "active" : ""}" data-inbox-tab="newsletter">Newsletter (${nws.length})</button>
+        </div>
+
+        <div class="admin-table-wrap">${tableHtml}</div>
+      </div>`;
+  }
+
+  function renderSecurity() {
+    return `
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header"><div><h3>Change Admin Password</h3><p>Signed in as ${esc(state.user?.email || "")}</p></div></div>
+          <form id="change-password-form" class="admin-form">
+            <div class="field"><label>Current Password</label><input type="password" id="pw-current" required /></div>
+            <div class="field"><label>New Password (min 8 characters)</label><input type="password" id="pw-next" minlength="8" required /></div>
+            <button type="submit" class="btn-turquoise">Update Password</button>
+          </form>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header"><div><h3>Restore Default Website Content</h3><p>Resets text, colors, and default photo assignments back to factory seed.</p></div></div>
+          <p style="color:var(--body);margin-bottom:16px;">Parent enquiries, contact messages, and uploaded image files are preserved.</p>
+          <button type="button" class="btn-danger" id="reset-cms-btn">Reset CMS Content to Defaults</button>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------
+     Render Router & Event Binding
+     --------------------------------------------------------- */
+  function renderCurrentTab() {
+    const container = document.getElementById("admin-panels");
+    const [title, sub] = TAB_META[state.activeTab] || ["CMS", ""];
+    document.getElementById("active-tab-title").textContent = title;
+    document.getElementById("active-tab-subtitle").textContent = sub;
+
+    const renderers = {
+      overview: renderOverview,
+      branding: renderBranding,
+      hero: renderHero,
+      about: renderAbout,
+      academics: renderAcademics,
+      facilities: renderFacilities,
+      gallery: renderGallery,
+      admissions: renderAdmissions,
+      news: renderNews,
+      inbox: renderInbox,
+      security: renderSecurity,
+    };
+
+    container.innerHTML = (renderers[state.activeTab] || renderOverview)();
+    bindPanelEvents();
+  }
+
+  function bindPanelEvents() {
+    const container = document.getElementById("admin-panels");
+
+    container.querySelectorAll("[data-bind]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const path = input.getAttribute("data-bind");
+        setByPath(state.cms, path, input.value);
+        setDirty(true);
+        const preview = container.querySelector(`[data-preview="${CSS.escape(path)}"]`);
+        if (preview) preview.src = input.value;
+        const picker = container.querySelector(`[data-color-picker="${CSS.escape(path)}"]`);
+        if (picker && /^#[0-9a-fA-F]{6}$/.test(input.value)) picker.value = input.value;
+      });
+      input.addEventListener("change", () => {
+        const labelPath = input.getAttribute("data-sync-cat-label");
+        if (labelPath && input.tagName === "SELECT") {
+          const text = input.options[input.selectedIndex]?.text || "";
+          setByPath(state.cms, labelPath, text);
+          const labelInput = container.querySelector(`[data-bind="${CSS.escape(labelPath)}"]`);
+          if (labelInput) labelInput.value = text;
+          setDirty(true);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-color-picker]").forEach((picker) => {
+      picker.addEventListener("input", () => {
+        const path = picker.getAttribute("data-color-picker");
+        setByPath(state.cms, path, picker.value);
+        const textInput = container.querySelector(`[data-bind="${CSS.escape(path)}"]`);
+        if (textInput) textInput.value = picker.value;
+        setDirty(true);
+      });
+    });
+
+    container.querySelectorAll("[data-bind-lines]").forEach((ta) => {
+      ta.addEventListener("input", () => {
+        const path = ta.getAttribute("data-bind-lines");
+        const lines = ta.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        setByPath(state.cms, path, lines);
+        setDirty(true);
+      });
+    });
+
+    container.querySelectorAll("[data-bind-check]").forEach((cb) => {
+      cb.addEventListener("change", () => {
+        setByPath(state.cms, cb.getAttribute("data-bind-check"), cb.checked);
+        setDirty(true);
+      });
+    });
+
+    container.querySelectorAll("[data-jump-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.getAttribute("data-jump-tab")));
+    });
+
+    container.querySelectorAll("[data-pick-media]").forEach((btn) => {
+      btn.addEventListener("click", () => openMediaModal(btn.getAttribute("data-pick-media")));
+    });
+
+    container.querySelectorAll("[data-del-array]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const arr = getByPath(state.cms, btn.getAttribute("data-del-array"));
+        const idx = Number(btn.getAttribute("data-index"));
+        if (Array.isArray(arr)) {
+          arr.splice(idx, 1);
+          setDirty(true);
+          renderCurrentTab();
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-move-array]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const arr = getByPath(state.cms, btn.getAttribute("data-move-array"));
+        const idx = Number(btn.getAttribute("data-index"));
+        const dir = Number(btn.getAttribute("data-dir"));
+        const next = idx + dir;
+        if (Array.isArray(arr) && next >= 0 && next < arr.length) {
+          const [moved] = arr.splice(idx, 1);
+          arr.splice(next, 0, moved);
+          setDirty(true);
+          renderCurrentTab();
+        }
+      });
+    });
+
+    // Add item handlers
+    document.getElementById("add-hero-slide")?.addEventListener("click", () => {
+      state.cms.heroSlides.push({
+        id: `slide-${Date.now()}`,
+        image: "assets/images/life-campus.jpg",
+        alt: "Bundaset Junior School",
+        titlePrefix: "Joyful Learning,",
+        titleHighlightPrefix: "Bright ",
+        titleHighlight: "Futures",
+        subtitle: "Discover a nurturing environment for your child's early years and primary education.",
+        primaryCtaText: "ADMISSION OPEN",
+        secondaryCtaText: "EXPLORE CAMPUS",
+        secondaryCtaHref: "facilities.html",
+      });
+      setDirty(true);
+      renderCurrentTab();
+    });
+
+    document.getElementById("add-calendar-row")?.addEventListener("click", () => {
+      state.cms.academics.calendar.push({
+        term: "New Term",
+        dates: "TBD",
+        milestones: "Events and milestones",
+      });
+      setDirty(true);
+      renderCurrentTab();
+    });
+
+    document.getElementById("add-gallery-item")?.addEventListener("click", () => {
+      state.cms.gallery.items.unshift({
+        id: `gal-${Date.now()}`,
+        image: "assets/images/life-campus.jpg",
+        caption: "New Campus Moment",
+        category: "campus",
+        categoryLabel: "Campus & Play",
+        featured: false,
+      });
+      setDirty(true);
+      renderCurrentTab();
+    });
+
+    document.getElementById("add-fee-row")?.addEventListener("click", () => {
+      state.cms.admissions.feeRows.push({
+        program: "New Program",
+        age: "Age Range",
+        ratio: "1 : 12",
+        fee: "To Be Updated",
+      });
+      setDirty(true);
+      renderCurrentTab();
+    });
+
+    document.getElementById("add-news-item")?.addEventListener("click", () => {
+      state.cms.news.unshift({
+        id: `news-${Date.now()}`,
+        title: "New School Announcement",
+        date: new Date().toISOString().slice(0, 10),
+        category: "Announcement",
+        summary: "Write event or notice summary here.",
+        published: true,
+      });
+      setDirty(true);
+      renderCurrentTab();
+    });
+
+    document.getElementById("reset-theme-btn")?.addEventListener("click", () => {
+      state.cms.site.theme = {
+        primaryDark: "#074C59",
+        primary: "#0B6A7B",
+        primaryMid: "#108A9E",
+        primaryAccent: "#0E8FA3",
+        primarySoft: "#E5F6F8",
+        tintedBg: "#F3FAFB",
+        butter: "#F6E08D",
+        butterHover: "#ECCD63",
+        butterText: "#063C47",
+      };
+      setDirty(true);
+      renderCurrentTab();
+      toast("Restored Turquoise Blue & Butter defaults. Click Save Changes to publish.");
+    });
+
+    // Inbox events
+    container.querySelectorAll("[data-inbox-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.inboxTab = btn.getAttribute("data-inbox-tab");
+        renderCurrentTab();
+      });
+    });
+
+    container.querySelectorAll("[data-sub-status]").forEach((sel) => {
+      sel.addEventListener("change", async () => {
+        try {
+          const type = sel.getAttribute("data-sub-status");
+          const id = sel.getAttribute("data-id");
+          const res = await api(`/api/admin/submissions/${type}/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ status: sel.value }),
+          });
+          const item = state.submissions[type].find((x) => x.id === id);
+          if (item) item.status = res.item.status;
+          updateInboxBadge();
+          toast("Status updated.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-sub-note]").forEach((input) => {
+      input.addEventListener("change", async () => {
+        try {
+          const type = input.getAttribute("data-sub-note");
+          const id = input.getAttribute("data-id");
+          await api(`/api/admin/submissions/${type}/${id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ notes: input.value }),
+          });
+          const item = state.submissions[type].find((x) => x.id === id);
+          if (item) item.notes = input.value;
+          toast("Note saved.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-del-sub]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm("Delete this record permanently?")) return;
+        try {
+          const type = btn.getAttribute("data-del-sub");
+          const id = btn.getAttribute("data-id");
+          await api(`/api/admin/submissions/${type}/${id}`, { method: "DELETE" });
+          state.submissions[type] = state.submissions[type].filter((x) => x.id !== id);
+          updateInboxBadge();
+          renderCurrentTab();
+          toast("Record deleted.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    document.getElementById("export-csv-btn")?.addEventListener("click", exportCurrentInboxCsv);
+
+    // Security tab handlers
+    document.getElementById("change-password-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await api("/api/admin/password", {
+          method: "POST",
+          body: JSON.stringify({
+            currentPassword: document.getElementById("pw-current").value,
+            newPassword: document.getElementById("pw-next").value,
+          }),
+        });
+        e.target.reset();
+        toast("Admin password updated.");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById("reset-cms-btn")?.addEventListener("click", async () => {
+      if (!window.confirm("Reset all CMS text, images, and colors back to default?")) return;
+      try {
+        const res = await api("/api/admin/reset", { method: "POST" });
+        state.cms = res.cms;
+        setDirty(false);
+        renderCurrentTab();
+        toast("CMS restored to defaults.");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  }
+
+  function exportCurrentInboxCsv() {
+    const list = state.submissions[state.inboxTab] || [];
+    if (!list.length) {
+      toast("Nothing to export in this tab.", true);
+      return;
+    }
+    const headers = Object.keys(list[0]);
+    const rows = [
+      headers.join(","),
+      ...list.map((row) =>
+        headers.map((h) => `"${String(row[h] ?? "").replace(/"/g, '""')}"`).join(",")
+      ),
+    ];
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `bundaset-${state.inboxTab}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /* ---------------------------------------------------------
+     Media Library Modal & Upload
+     --------------------------------------------------------- */
+  const mediaModal = document.getElementById("media-modal");
+  const mediaGrid = document.getElementById("media-grid");
+
+  function renderMediaGrid() {
+    mediaGrid.innerHTML = (state.media || [])
+      .map(
+        (m) => `
+      <button type="button" class="media-choice" data-choose-path="${esc(m.path)}">
+        <img src="${esc(m.path)}" alt="${esc(m.name)}" />
+        <span>${esc(m.name)}</span>
+      </button>`
+      )
+      .join("");
+
+    mediaGrid.querySelectorAll("[data-choose-path]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const chosen = btn.getAttribute("data-choose-path");
+        if (state.mediaCallback) {
+          setByPath(state.cms, state.mediaCallback, chosen);
+          setDirty(true);
+          renderCurrentTab();
+        }
+        mediaModal.hidden = true;
+      });
+    });
+  }
+
+  function openMediaModal(targetPath) {
+    state.mediaCallback = targetPath;
+    renderMediaGrid();
+    mediaModal.hidden = false;
+  }
+
+  document.getElementById("close-media-modal").addEventListener("click", () => {
+    mediaModal.hidden = true;
+  });
+
+  document.getElementById("media-file-input").addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await api("/api/admin/upload", {
+          method: "POST",
+          body: JSON.stringify({ filename: file.name, dataUrl: reader.result }),
+        });
+        state.media = res.media;
+        if (state.mediaCallback) {
+          setByPath(state.cms, state.mediaCallback, res.path);
+          setDirty(true);
+          renderCurrentTab();
+        }
+        mediaModal.hidden = true;
+        toast(`Uploaded ${file.name}`);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  /* ---------------------------------------------------------
+     Auth & Shell Bootstrap
+     --------------------------------------------------------- */
+  function switchTab(tab) {
+    state.activeTab = tab;
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
+    });
+    document.getElementById("admin-sidebar").classList.remove("open");
+    renderCurrentTab();
+  }
+
+  async function loadDashboard() {
+    const data = await api("/api/admin/bootstrap");
+    state.cms = data.cms;
+    state.submissions = data.submissions;
+    state.media = data.media;
+    state.user = data.user;
+    document.getElementById("login-view").hidden = true;
+    document.getElementById("dashboard-view").hidden = false;
+    setDirty(false);
+    updateInboxBadge();
+    renderCurrentTab();
+  }
+
+  document.getElementById("admin-login-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errorEl = document.getElementById("login-error");
+    errorEl.textContent = "";
+    try {
+      await api("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: document.getElementById("login-email").value,
+          password: document.getElementById("login-password").value,
+        }),
+      });
+      await loadDashboard();
+      toast("Signed in to Bundaset CMS.");
+    } catch (err) {
+      errorEl.textContent = err.message;
+    }
+  });
+
+  document.getElementById("logout-btn").addEventListener("click", async () => {
+    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    document.getElementById("dashboard-view").hidden = true;
+    document.getElementById("login-view").hidden = false;
+  });
+
+  document.getElementById("save-all-btn").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/admin/cms", {
+        method: "PUT",
+        body: JSON.stringify(state.cms),
+      });
+      state.cms = res.cms;
+      setDirty(false);
+      toast("All changes published to the live website!");
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.getAttribute("data-tab")));
+  });
+
+  document.getElementById("sidebar-toggle").addEventListener("click", () => {
+    document.getElementById("admin-sidebar").classList.toggle("open");
+  });
+
+  // Auto-check existing session on load
+  loadDashboard().catch(() => {
+    document.getElementById("login-view").hidden = false;
+    document.getElementById("dashboard-view").hidden = true;
+  });
+})();
