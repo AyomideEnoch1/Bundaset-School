@@ -5,5 +5,7 @@ node_modules/
 data/auth.json
 data/sessions.json
 data/submissions.json
+data/portal.json
+data/parent-sessions.json
 data/*.tmp
 

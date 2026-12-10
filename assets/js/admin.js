@@ -7,10 +7,12 @@
   const state = {
     cms: null,
     submissions: { admissions: [], contacts: [], newsletter: [] },
+    portal: { parents: [], students: [], messages: [] },
     media: [],
     user: null,
     activeTab: "overview",
     inboxTab: "admissions",
+    portalTab: "students",
     dirty: false,
     mediaCallback: null,
   };
@@ -26,6 +28,7 @@
     admissions: ["Admissions & Fees", "Update Admissions CTA banner, enrollment steps, fee table, and documents."],
     news: ["News & Events", "Publish school announcements and upcoming events shown on every page."],
     inbox: ["Inbox & Enquiries", "Review admission enquiries, contact messages, and newsletter subscribers."],
+    portal: ["Parent Portal", "Manage student profiles, attendance, grades, fees, parent accounts, and teacher messages."],
     security: ["Account & Security", "Change admin password or restore default website content."],
   };
 
@@ -805,6 +808,122 @@
       </div>`;
   }
 
+  function renderPortal() {
+    const p = state.portal || { parents: [], students: [], messages: [] };
+    const tab = state.portalTab || "students";
+
+    let bodyHtml = "";
+    if (tab === "students") {
+      const cards = (p.students || [])
+        .map(
+          (st) => `
+        <div class="sub-card">
+          <div class="sub-card-head">
+            <span class="sub-card-title">${esc(st.studentId)} — ${esc(st.fullName)}</span>
+            <button type="button" class="btn-danger" data-del-student="${esc(st.studentId)}">Delete Student</button>
+          </div>
+          <div class="grid-4">
+            <div class="field"><label>Full Name</label><input type="text" data-st-field="${esc(st.studentId)}:fullName" value="${esc(st.fullName)}" /></div>
+            <div class="field"><label>Class / Grade</label><input type="text" data-st-field="${esc(st.studentId)}:grade" value="${esc(st.grade)}" /></div>
+            <div class="field"><label>Class Teacher</label><input type="text" data-st-field="${esc(st.studentId)}:classTeacher" value="${esc(st.classTeacher)}" /></div>
+            <div class="field"><label>Term</label><input type="text" data-st-field="${esc(st.studentId)}:term" value="${esc(st.term)}" /></div>
+          </div>
+          <div class="grid-4">
+            <div class="field"><label>Days Present</label><input type="text" data-st-field="${esc(st.studentId)}:presentDays" value="${esc(st.attendanceSummary?.presentDays ?? 0)}" /></div>
+            <div class="field"><label>Total School Days</label><input type="text" data-st-field="${esc(st.studentId)}:totalDays" value="${esc(st.attendanceSummary?.totalDays ?? 0)}" /></div>
+            <div class="field"><label>Fee Balance</label><input type="text" data-st-field="${esc(st.studentId)}:balance" value="${esc(st.fees?.balance || "$0.00")}" /></div>
+            <div class="field"><label>Fee Status</label><input type="text" data-st-field="${esc(st.studentId)}:feeStatus" value="${esc(st.fees?.status || "Paid in Full")}" /></div>
+          </div>
+          <div class="field"><label>Teacher Report Card Remark</label><textarea data-st-field="${esc(st.studentId)}:teacherComment">${esc(st.reportCard?.teacherComment || "")}</textarea></div>
+          <div><button type="button" class="btn-turquoise" data-save-student="${esc(st.studentId)}">Save Student Record</button></div>
+        </div>`
+        )
+        .join("");
+
+      bodyHtml = `
+        <div class="sub-card" style="margin-bottom:16px;background:var(--butter-soft);">
+          <div class="sub-card-title">Add New Student</div>
+          <form id="add-student-form" class="grid-4">
+            <div class="field"><label>Student ID</label><input type="text" id="new-st-id" placeholder="e.g. BDS-2026-0103" required /></div>
+            <div class="field"><label>Full Name</label><input type="text" id="new-st-name" placeholder="Student name" required /></div>
+            <div class="field"><label>Grade</label><input type="text" id="new-st-grade" placeholder="e.g. Nursery" required /></div>
+            <div class="field"><label>Class Teacher</label><input type="text" id="new-st-teacher" placeholder="Teacher name" required /></div>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn-butter">+ Create Student Profile</button></div>
+          </form>
+        </div>
+        <div class="item-stack">${cards}</div>`;
+    } else if (tab === "parents") {
+      const pCards = (p.parents || [])
+        .map(
+          (par) => `
+        <div class="sub-card">
+          <div class="sub-card-head">
+            <span class="sub-card-title">${esc(par.parentName)} (${esc(par.email)})</span>
+            <button type="button" class="btn-danger" data-del-parent="${esc(par.id)}">Delete Parent</button>
+          </div>
+          <div class="grid-4">
+            <div class="field"><label>Guardian Name</label><input type="text" data-par-field="${esc(par.id)}:parentName" value="${esc(par.parentName)}" /></div>
+            <div class="field"><label>Email</label><input type="email" data-par-field="${esc(par.id)}:email" value="${esc(par.email)}" /></div>
+            <div class="field"><label>Phone</label><input type="text" data-par-field="${esc(par.id)}:phone" value="${esc(par.phone || "")}" /></div>
+            <div class="field"><label>Linked Student IDs (comma separated)</label><input type="text" data-par-field="${esc(par.id)}:childrenIds" value="${esc((par.childrenIds || []).join(", "))}" /></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Reset Password (optional, min 8 chars)</label><input type="password" data-par-field="${esc(par.id)}:password" placeholder="Leave blank to keep existing" /></div>
+            <div style="display:flex;align-items:flex-end;"><button type="button" class="btn-turquoise" data-save-parent="${esc(par.id)}">Save Parent Account</button></div>
+          </div>
+        </div>`
+        )
+        .join("");
+
+      bodyHtml = `
+        <div class="sub-card" style="margin-bottom:16px;background:var(--butter-soft);">
+          <div class="sub-card-title">Create Parent / Guardian Account</div>
+          <form id="add-parent-form" class="grid-4">
+            <div class="field"><label>Parent Name</label><input type="text" id="new-par-name" placeholder="Guardian name" required /></div>
+            <div class="field"><label>Email</label><input type="email" id="new-par-email" placeholder="parent@example.com" required /></div>
+            <div class="field"><label>Student IDs (comma-separated)</label><input type="text" id="new-par-kids" placeholder="BDS-2026-0101" /></div>
+            <div class="field"><label>Initial Password</label><input type="password" id="new-par-pw" placeholder="Min 8 characters" minlength="8" required /></div>
+            <div style="grid-column:1/-1;"><button type="submit" class="btn-butter">+ Create Parent Account</button></div>
+          </form>
+        </div>
+        <div class="item-stack">${pCards}</div>`;
+    } else {
+      bodyHtml = (p.messages || []).length
+        ? `<div class="item-stack">${p.messages
+            .map(
+              (m) => `
+          <div class="sub-card">
+            <div class="sub-card-head">
+              <span class="sub-card-title">${esc(m.subject)} — ${esc(m.parentName)} (${esc(m.studentName)})</span>
+              <span class="muted-note">${esc(m.status)} &bull; ${esc(new Date(m.createdAt).toLocaleDateString())}</span>
+            </div>
+            <p style="color:var(--ink);font-size:13.5px;"><strong>To ${esc(m.recipient)}:</strong> ${esc(m.message)}</p>
+            <div class="field">
+              <label>School / Teacher Reply</label>
+              <textarea data-pmsg-reply="${esc(m.id)}" placeholder="Write a reply visible inside the Parent Portal...">${esc(m.reply || "")}</textarea>
+            </div>
+            <div><button type="button" class="btn-turquoise" data-send-preply="${esc(m.id)}">Save &amp; Send Reply</button></div>
+          </div>`
+            )
+            .join("")}</div>`
+        : `<p class="muted-note">No parent notes or absence messages yet.</p>`;
+    }
+
+    return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Parent Portal Administration</h3><p>Live records synced with parent-portal.html.</p></div>
+          <a href="parent-portal.html" target="_blank" rel="noopener" class="btn-outline">Open Parent Portal ↗</a>
+        </div>
+        <div class="subtabs">
+          <button type="button" class="subtab-btn ${tab === "students" ? "active" : ""}" data-portal-tab="students">Students (${(p.students || []).length})</button>
+          <button type="button" class="subtab-btn ${tab === "parents" ? "active" : ""}" data-portal-tab="parents">Parent Accounts (${(p.parents || []).length})</button>
+          <button type="button" class="subtab-btn ${tab === "messages" ? "active" : ""}" data-portal-tab="messages">Parent Messages (${(p.messages || []).length})</button>
+        </div>
+        ${bodyHtml}
+      </div>`;
+  }
+
   function renderSecurity() {
     return `
       <div class="grid-2">
@@ -845,6 +964,7 @@
       admissions: renderAdmissions,
       news: renderNews,
       inbox: renderInbox,
+      portal: renderPortal,
       security: renderSecurity,
     };
 
@@ -1158,6 +1278,165 @@
 
     document.getElementById("export-csv-btn")?.addEventListener("click", exportCurrentInboxCsv);
 
+    // Parent Portal management handlers
+    container.querySelectorAll("[data-portal-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.portalTab = btn.getAttribute("data-portal-tab");
+        renderCurrentTab();
+      });
+    });
+
+    document.getElementById("add-student-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await api("/api/admin/portal/students", {
+          method: "POST",
+          body: JSON.stringify({
+            studentId: document.getElementById("new-st-id").value,
+            fullName: document.getElementById("new-st-name").value,
+            grade: document.getElementById("new-st-grade").value,
+            classTeacher: document.getElementById("new-st-teacher").value,
+          }),
+        });
+        state.portal = res.portal;
+        renderCurrentTab();
+        toast("Student profile created.");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    container.querySelectorAll("[data-save-student]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sid = btn.getAttribute("data-save-student");
+        const existing = (state.portal.students || []).find((s) => s.studentId === sid);
+        if (!existing) return;
+        const val = (f) => container.querySelector(`[data-st-field="${CSS.escape(sid + ":" + f)}"]`)?.value || "";
+        try {
+          const res = await api("/api/admin/portal/students", {
+            method: "POST",
+            body: JSON.stringify({
+              ...existing,
+              fullName: val("fullName"),
+              grade: val("grade"),
+              classTeacher: val("classTeacher"),
+              term: val("term"),
+              attendanceSummary: {
+                ...(existing.attendanceSummary || {}),
+                presentDays: Number(val("presentDays")) || 0,
+                totalDays: Number(val("totalDays")) || 0,
+              },
+              fees: {
+                ...(existing.fees || {}),
+                balance: val("balance"),
+                status: val("feeStatus"),
+              },
+              reportCard: {
+                ...(existing.reportCard || {}),
+                teacherComment: val("teacherComment"),
+              },
+            }),
+          });
+          state.portal = res.portal;
+          toast(`Saved ${sid}`);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-del-student]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const sid = btn.getAttribute("data-del-student");
+        if (!window.confirm(`Delete student ${sid}?`)) return;
+        try {
+          const res = await api(`/api/admin/portal/students/${encodeURIComponent(sid)}`, { method: "DELETE" });
+          state.portal = res.portal;
+          renderCurrentTab();
+          toast("Student removed.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    document.getElementById("add-parent-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const kids = document.getElementById("new-par-kids").value.split(",").map((s) => s.trim()).filter(Boolean);
+        const res = await api("/api/admin/portal/parents", {
+          method: "POST",
+          body: JSON.stringify({
+            parentName: document.getElementById("new-par-name").value,
+            email: document.getElementById("new-par-email").value,
+            childrenIds: kids,
+            password: document.getElementById("new-par-pw").value,
+          }),
+        });
+        state.portal = res.portal;
+        renderCurrentTab();
+        toast("Parent account created.");
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    container.querySelectorAll("[data-save-parent]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const pid = btn.getAttribute("data-save-parent");
+        const val = (f) => container.querySelector(`[data-par-field="${CSS.escape(pid + ":" + f)}"]`)?.value || "";
+        try {
+          const res = await api("/api/admin/portal/parents", {
+            method: "POST",
+            body: JSON.stringify({
+              id: pid,
+              parentName: val("parentName"),
+              email: val("email"),
+              phone: val("phone"),
+              childrenIds: val("childrenIds").split(",").map((s) => s.trim()).filter(Boolean),
+              password: val("password"),
+            }),
+          });
+          state.portal = res.portal;
+          toast("Parent account updated.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-del-parent]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!window.confirm("Delete this parent account?")) return;
+        try {
+          const res = await api(`/api/admin/portal/parents/${encodeURIComponent(btn.getAttribute("data-del-parent"))}`, { method: "DELETE" });
+          state.portal = res.portal;
+          renderCurrentTab();
+          toast("Parent account deleted.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
+    container.querySelectorAll("[data-send-preply]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.getAttribute("data-send-preply");
+        const reply = container.querySelector(`[data-pmsg-reply="${CSS.escape(id)}"]`)?.value || "";
+        try {
+          const res = await api(`/api/admin/portal/messages/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            body: JSON.stringify({ reply, status: "Replied" }),
+          });
+          state.portal = res.portal;
+          renderCurrentTab();
+          toast("Reply sent to Parent Portal.");
+        } catch (err) {
+          toast(err.message, true);
+        }
+      });
+    });
+
     // Security tab handlers
     document.getElementById("change-password-form")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1295,6 +1574,7 @@
     const data = await api("/api/admin/bootstrap");
     state.cms = data.cms;
     state.submissions = data.submissions;
+    state.portal = data.portal || { parents: [], students: [], messages: [] };
     state.media = data.media;
     state.user = data.user;
     document.getElementById("login-view").hidden = true;

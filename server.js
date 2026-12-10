@@ -2,10 +2,12 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const store = require("./lib/cms-store");
+const portalStore = require("./lib/portal-store");
 
 const PORT = Number(process.env.PORT) || 4173;
 const ROOT = __dirname;
 const SESSION_COOKIE = "bundaset_admin_session";
+const PARENT_SESSION_COOKIE = "bundaset_parent_session";
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 const MIME_TYPES = {
@@ -75,6 +77,16 @@ function requireAdmin(req, res) {
   const session = store.validateSession(cookies[SESSION_COOKIE]);
   if (!session) {
     sendJson(res, 401, { ok: false, error: "Authentication required" });
+    return null;
+  }
+  return session;
+}
+
+function requireParent(req, res) {
+  const cookies = parseCookies(req);
+  const session = portalStore.validateParentSession(cookies[PARENT_SESSION_COOKIE]);
+  if (!session) {
+    sendJson(res, 401, { ok: false, error: "Parent authentication required" });
     return null;
   }
   return session;
@@ -203,6 +215,7 @@ async function handleApi(req, res, urlPath) {
       ok: true,
       cms: store.getCmsData(),
       submissions: store.getSubmissions(),
+      portal: portalStore.getAdminPortalBundle(),
       media: listAvailableMedia(),
       user: { email: auth.email, name: auth.name },
     });
@@ -262,6 +275,117 @@ async function handleApi(req, res, urlPath) {
       if (!removed) return sendJson(res, 404, { ok: false, error: "Record not found" });
       return sendJson(res, 200, { ok: true });
     }
+  }
+
+  // Parent Portal Public & Authenticated Routes
+  if (urlPath === "/api/parent/login" && method === "POST") {
+    const body = await readJsonBody(req);
+    const identifier = String(body.identifier || "").trim();
+    const password = String(body.password || "");
+    const parent = portalStore.findParentByIdentifier(identifier);
+    if (!parent || !portalStore.verifyPassword(password, parent.salt, parent.hash)) {
+      return sendJson(res, 401, { ok: false, error: "Invalid Student ID / email or password." });
+    }
+    const token = portalStore.createParentSession(parent.id);
+    const bundle = portalStore.getParentDashboardBundle(parent.id);
+    return sendJson(
+      res,
+      200,
+      { ok: true, ...bundle },
+      { "Set-Cookie": `${PARENT_SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400` }
+    );
+  }
+
+  if (urlPath === "/api/parent/logout" && method === "POST") {
+    const cookies = parseCookies(req);
+    portalStore.destroyParentSession(cookies[PARENT_SESSION_COOKIE]);
+    return sendJson(
+      res,
+      200,
+      { ok: true },
+      { "Set-Cookie": `${PARENT_SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0` }
+    );
+  }
+
+  if (urlPath === "/api/parent/me" && method === "GET") {
+    const session = requireParent(req, res);
+    if (!session) return;
+    const bundle = portalStore.getParentDashboardBundle(session.parentId);
+    if (!bundle) return sendJson(res, 401, { ok: false, error: "Parent session invalid." });
+    const cms = store.getCmsData();
+    return sendJson(res, 200, {
+      ok: true,
+      ...bundle,
+      site: cms.site,
+      news: (cms.news || []).filter((n) => n.published),
+      calendar: cms.academics?.calendar || [],
+    });
+  }
+
+  if (urlPath === "/api/parent/messages" && method === "POST") {
+    const session = requireParent(req, res);
+    if (!session) return;
+    const body = await readJsonBody(req);
+    if (!String(body.message || "").trim()) {
+      return sendJson(res, 400, { ok: false, error: "Please enter a message." });
+    }
+    const msg = portalStore.addParentMessage(session.parentId, body);
+    return sendJson(res, 201, { ok: true, message: msg });
+  }
+
+  if (urlPath === "/api/parent/password" && method === "POST") {
+    const session = requireParent(req, res);
+    if (!session) return;
+    const body = await readJsonBody(req);
+    const result = portalStore.updateParentPassword(
+      session.parentId,
+      String(body.currentPassword || ""),
+      String(body.newPassword || "")
+    );
+    if (!result.ok) return sendJson(res, 400, { ok: false, error: result.error });
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // Admin Management of Parent Portal (Students, Parents, Messages)
+  if (urlPath === "/api/admin/portal/students" && method === "POST") {
+    if (!requireAdmin(req, res)) return;
+    const body = await readJsonBody(req);
+    const result = portalStore.upsertStudent(body);
+    if (!result.ok) return sendJson(res, 400, { ok: false, error: result.error });
+    return sendJson(res, 200, { ok: true, portal: portalStore.getAdminPortalBundle(), student: result.student });
+  }
+
+  const adminStudentMatch = urlPath.match(/^\/api\/admin\/portal\/students\/([^/]+)$/);
+  if (adminStudentMatch && method === "DELETE") {
+    if (!requireAdmin(req, res)) return;
+    const ok = portalStore.deleteStudent(decodeURIComponent(adminStudentMatch[1]));
+    if (!ok) return sendJson(res, 404, { ok: false, error: "Student not found" });
+    return sendJson(res, 200, { ok: true, portal: portalStore.getAdminPortalBundle() });
+  }
+
+  if (urlPath === "/api/admin/portal/parents" && method === "POST") {
+    if (!requireAdmin(req, res)) return;
+    const body = await readJsonBody(req);
+    const result = portalStore.upsertParent(body);
+    if (!result.ok) return sendJson(res, 400, { ok: false, error: result.error });
+    return sendJson(res, 200, { ok: true, portal: portalStore.getAdminPortalBundle(), parent: result.parent });
+  }
+
+  const adminParentMatch = urlPath.match(/^\/api\/admin\/portal\/parents\/([^/]+)$/);
+  if (adminParentMatch && method === "DELETE") {
+    if (!requireAdmin(req, res)) return;
+    const ok = portalStore.deleteParent(decodeURIComponent(adminParentMatch[1]));
+    if (!ok) return sendJson(res, 404, { ok: false, error: "Parent not found" });
+    return sendJson(res, 200, { ok: true, portal: portalStore.getAdminPortalBundle() });
+  }
+
+  const adminParentMsgMatch = urlPath.match(/^\/api\/admin\/portal\/messages\/([^/]+)$/);
+  if (adminParentMsgMatch && method === "PATCH") {
+    if (!requireAdmin(req, res)) return;
+    const body = await readJsonBody(req);
+    const msg = portalStore.replyParentMessage(decodeURIComponent(adminParentMsgMatch[1]), body);
+    if (!msg) return sendJson(res, 404, { ok: false, error: "Message not found" });
+    return sendJson(res, 200, { ok: true, portal: portalStore.getAdminPortalBundle(), message: msg });
   }
 
   return sendJson(res, 404, { ok: false, error: "API route not found" });

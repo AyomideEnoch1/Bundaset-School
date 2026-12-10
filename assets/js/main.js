@@ -351,9 +351,28 @@
   const loginForm = document.getElementById("login-form");
   const loginFeedback = document.getElementById("login-feedback");
   if (loginForm && loginFeedback) {
-    loginForm.addEventListener("submit", (e) => {
+    if (!loginForm.querySelector(".portal-shortcut-link")) {
+      const linkWrap = document.createElement("div");
+      linkWrap.className = "portal-shortcut-link";
+      linkWrap.style.cssText = "text-align:center;font-size:12.5px;margin-top:4px;";
+      linkWrap.innerHTML = `<a href="parent-portal.html" style="color:var(--color-primary-accent);font-weight:600;">Open full Parent Portal page →</a>`;
+      loginForm.appendChild(linkWrap);
+    }
+
+    loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      loginFeedback.textContent = "Parent Portal placeholder: connect your school SIS endpoint to enable parent sign-in.";
+      try {
+        await postJson("/api/parent/login", {
+          identifier: document.getElementById("portal-id").value,
+          password: document.getElementById("portal-pass").value,
+        });
+        loginFeedback.style.color = "#15803D";
+        loginFeedback.textContent = "Signed in! Redirecting to Parent Portal...";
+        window.location.href = "parent-portal.html";
+      } catch (err) {
+        loginFeedback.style.color = "#DC2626";
+        loginFeedback.textContent = err.message;
+      }
     });
   }
 

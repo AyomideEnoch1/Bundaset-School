@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Parent Portal | Bundaset Junior School</title>
+  <link rel="icon" type="image/png" href="assets/images/bundaset-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/portal.css" />
+</head>
+<body>
+
+  <!-- =========================================================
+       PARENT SIGN-IN VIEW
+       ========================================================= -->
+  <div class="auth-shell" id="parent-login-view">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="assets/images/bundaset-logo.png" alt="Bundaset School Crest" id="login-crest" />
+        <div>
+          <span class="auth-eyebrow">BUNDASET JUNIOR SCHOOL</span>
+          <h1>Parent &amp; Guardian Portal</h1>
+        </div>
+      </div>
+
+      <p class="auth-desc">
+        Sign in to check your child&rsquo;s attendance, classroom updates, progress report, fee statement, and school notices.
+      </p>
+
+      <form id="parent-login-form" class="portal-form">
+        <div class="field">
+          <label for="parent-identifier">Student ID or Parent Email</label>
+          <input id="parent-identifier" type="text" value="parent@bundaset.edu" placeholder="e.g. BDS-2026-0101 or parent@bundaset.edu" required />
+        </div>
+        <div class="field">
+          <label for="parent-login-password">Password</label>
+          <input id="parent-login-password" type="password" placeholder="Enter your password" required />
+        </div>
+        <button type="submit" class="btn-butter w-full">Sign In to Parent Portal →</button>
+        <p class="form-error" id="parent-login-error" role="alert"></p>
+      </form>
+
+      <div class="auth-hint">
+        <strong>Demo Family Credentials:</strong><br />
+        ID / Email: <code>BDS-2026-0101</code> or <code>parent@bundaset.edu</code><br />
+        Password: <code>BundasetParent2026!</code>
+      </div>
+
+      <a href="index.html" class="back-site-link">← Return to Public Website</a>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       AUTHENTICATED PARENT PORTAL
+       ========================================================= -->
+  <div class="portal-shell" id="parent-dashboard-view" hidden>
+    <!-- Sidebar -->
+    <aside class="portal-sidebar" id="portal-sidebar">
+      <div class="sidebar-brand">
+        <img src="assets/images/bundaset-logo.png" alt="Bundaset Crest" id="sidebar-crest" />
+        <div>
+          <strong id="sidebar-school-name">BUNDASET SCHOOL</strong>
+          <span>PARENT PORTAL</span>
+        </div>
+      </div>
+
+      <div class="guardian-chip">
+        <strong id="guardian-name">Parent Name</strong>
+        <span id="guardian-rel">Guardian</span>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Parent Portal Sections">
+        <button type="button" class="nav-item active" data-tab="overview"><span class="nav-dot"></span> Overview</button>
+        <button type="button" class="nav-item" data-tab="attendance"><span class="nav-dot"></span> Attendance</button>
+        <button type="button" class="nav-item" data-tab="academics"><span class="nav-dot"></span> Academic Progress</button>
+        <button type="button" class="nav-item" data-tab="fees"><span class="nav-dot"></span> Fees &amp; Payments</button>
+        <button type="button" class="nav-item" data-tab="notices"><span class="nav-dot"></span> Notices &amp; Calendar</button>
+        <button type="button" class="nav-item" data-tab="messages"><span class="nav-dot"></span> Messages &amp; Notes</button>
+        <button type="button" class="nav-item" data-tab="account"><span class="nav-dot"></span> Account Settings</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a href="index.html" class="sidebar-link-btn">Public Website ↗</a>
+        <button type="button" id="parent-logout-btn" class="sidebar-logout-btn">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="portal-main">
+      <header class="portal-topbar">
+        <div class="topbar-left">
+          <button type="button" id="portal-sidebar-toggle" class="sidebar-toggle" aria-label="Toggle navigation">☰</button>
+          <div>
+            <h2 id="portal-tab-title">Overview</h2>
+            <p id="portal-tab-subtitle">Daily snapshot of your child's learning and school updates.</p>
+          </div>
+        </div>
+        <div class="child-switcher" id="child-switcher" aria-label="Switch Child"></div>
+      </header>
+
+      <main class="portal-content" id="portal-panels"></main>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="portal-toast-stack" aria-live="polite"></div>
+
+  <script src="assets/js/portal.js"></script>
+</body>
+</html>
