@@ -30,7 +30,7 @@
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 
   /* Layout & Radii */
-  --container-max: 1180px;
+  --container-max: 1280px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -789,22 +789,22 @@ ul {
    ========================================================================== */
 .academics-layout {
   display: grid;
-  grid-template-columns: 1.85fr 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 32px;
   align-items: center;
 }
 
 .academics-cards {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
 }
 
 .academic-card {
   background-color: var(--color-white);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
-  padding: 24px 16px;
+  padding: 28px 20px;
   text-align: center;
   box-shadow: var(--shadow-card);
   transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
@@ -854,8 +854,8 @@ ul {
 }
 
 .holistic-circle {
-  width: 270px;
-  height: 270px;
+  width: 250px;
+  height: 250px;
   border-radius: 50%;
   overflow: hidden;
   border: 6px solid var(--color-white);
