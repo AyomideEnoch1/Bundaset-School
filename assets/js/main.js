@@ -436,6 +436,9 @@
     document.querySelectorAll(".brand-sub, .footer-brand-sub").forEach((el) => {
       el.textContent = s.subtitle;
     });
+    document.querySelectorAll(".brand-motto, .footer-brand-motto").forEach((el) => {
+      el.textContent = s.motto;
+    });
 
     const footerTag = document.querySelector(".footer-tagline");
     if (footerTag) footerTag.textContent = s.footerTagline;
