@@ -828,19 +828,36 @@
     const bSub = document.querySelector(".page-banner-subtitle");
     if (bSub) bSub.textContent = g.pageBannerSubtitle;
 
+    const filtersWrap = document.querySelector(".gallery-filters");
+    const catMap = {};
+    if (Array.isArray(g.categories)) {
+      g.categories.forEach((cat) => {
+        catMap[cat.id] = cat.label;
+      });
+      if (filtersWrap) {
+        filtersWrap.innerHTML = [
+          `<button type="button" class="filter-btn active" data-filter="all">${esc(g.allLabel || "All Moments")}</button>`,
+          ...g.categories.map(
+            (cat) => `<button type="button" class="filter-btn" data-filter="${esc(cat.id)}">${esc(cat.label)}</button>`
+          ),
+        ].join("");
+      }
+    }
+
     const grid = document.querySelector(".gallery-grid-full");
     if (grid && Array.isArray(g.items)) {
       grid.innerHTML = g.items
-        .map(
-          (item) => `
+        .map((item) => {
+          const displayLabel = catMap[item.category] || item.categoryLabel || item.category;
+          return `
           <button type="button" class="gallery-card-full" data-category="${esc(item.category)}" data-caption="${esc(item.caption)}">
             <img src="${esc(item.image)}" alt="${esc(item.caption)}" />
-            <div class="gallery-card-overlay"><span>${esc(item.categoryLabel)}</span><strong>${esc(item.caption)}</strong></div>
-          </button>`
-        )
+            <div class="gallery-card-overlay"><span>${esc(displayLabel)}</span><strong>${esc(item.caption)}</strong></div>
+          </button>`;
+        })
         .join("");
-      bindGalleryInteractions();
     }
+    bindGalleryInteractions();
   }
 
   function hydrateContactPage(cms) {

@@ -526,6 +526,38 @@
   }
 
   function renderGallery() {
+    if (!Array.isArray(state.cms.gallery.categories)) {
+      state.cms.gallery.categories = [
+        { id: "learning", label: "Classrooms & STEM" },
+        { id: "campus", label: "Campus & Play" },
+        { id: "sports", label: "Sports & Martial Arts" },
+        { id: "arts", label: "Reading & Arts" },
+      ];
+    }
+    const categories = state.cms.gallery.categories;
+
+    const categoriesHtml = categories
+      .map(
+        (cat, idx) => `
+      <div class="sub-card">
+        <div class="sub-card-head">
+          <span class="sub-card-title">Category #${idx + 1}</span>
+          <button type="button" class="btn-danger" data-del-gallery-cat="${idx}">Delete</button>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Category Display Name</label>
+            <input type="text" data-gallery-cat-label="${idx}" value="${esc(cat.label)}" placeholder="e.g. Classrooms & STEM" />
+          </div>
+          <div class="field">
+            <label>Filter Slug / ID</label>
+            <input type="text" data-gallery-cat-id="${idx}" value="${esc(cat.id)}" placeholder="e.g. learning" />
+          </div>
+        </div>
+      </div>`
+      )
+      .join("");
+
     const itemsHtml = state.cms.gallery.items
       .map(
         (item, idx) => `
@@ -546,10 +578,12 @@
           <div class="field">
             <label>Filter Category</label>
             <select data-bind="gallery.items.${idx}.category" data-sync-cat-label="gallery.items.${idx}.categoryLabel">
-              <option value="learning" ${item.category === "learning" ? "selected" : ""}>Classrooms &amp; STEM</option>
-              <option value="campus" ${item.category === "campus" ? "selected" : ""}>Campus &amp; Play</option>
-              <option value="sports" ${item.category === "sports" ? "selected" : ""}>Sports &amp; Martial Arts</option>
-              <option value="arts" ${item.category === "arts" ? "selected" : ""}>Reading &amp; Arts</option>
+              ${categories
+                .map(
+                  (cat) =>
+                    `<option value="${esc(cat.id)}" ${item.category === cat.id ? "selected" : ""}>${esc(cat.label)}</option>`
+                )
+                .join("")}
             </select>
           </div>
           ${fieldText(`gallery.items.${idx}.categoryLabel`, "Category Display Tag")}
@@ -559,6 +593,15 @@
       .join("");
 
     return `
+      <div class="panel">
+        <div class="panel-header">
+          <div><h3>Gallery Filter Categories</h3><p>Add, rename, or remove the filter tabs shown on gallery.html.</p></div>
+          <button type="button" class="btn-turquoise" id="add-gallery-cat">+ Add Category</button>
+        </div>
+        <div style="margin-bottom:16px;">${fieldText("gallery.allLabel", "\"All\" Filter Button Label")}</div>
+        <div class="grid-2">${categoriesHtml}</div>
+      </div>
+
       <div class="panel">
         <div class="panel-header">
           <div><h3>Student Life &amp; Campus Gallery</h3><p>First 5 featured photos appear on index.html; all photos appear on gallery.html.</p></div>
@@ -923,13 +966,87 @@
       renderCurrentTab();
     });
 
+    document.getElementById("add-gallery-cat")?.addEventListener("click", () => {
+      if (!Array.isArray(state.cms.gallery.categories)) state.cms.gallery.categories = [];
+      state.cms.gallery.categories.push({
+        id: `cat-${Date.now().toString().slice(-5)}`,
+        label: "New Category",
+      });
+      setDirty(true);
+      renderCurrentTab();
+    });
+
+    container.querySelectorAll("[data-gallery-cat-label]").forEach((input) => {
+      input.addEventListener("input", () => {
+        const idx = Number(input.getAttribute("data-gallery-cat-label"));
+        const cat = state.cms.gallery.categories?.[idx];
+        if (!cat) return;
+        cat.label = input.value;
+        (state.cms.gallery.items || []).forEach((item, itemIdx) => {
+          if (item.category === cat.id) {
+            item.categoryLabel = input.value;
+            const tagInput = container.querySelector(`[data-bind="gallery.items.${itemIdx}.categoryLabel"]`);
+            if (tagInput) tagInput.value = input.value;
+          }
+        });
+        container.querySelectorAll("select[data-sync-cat-label] option").forEach((opt) => {
+          if (opt.value === cat.id) opt.textContent = input.value;
+        });
+        setDirty(true);
+      });
+    });
+
+    container.querySelectorAll("[data-gallery-cat-id]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const idx = Number(input.getAttribute("data-gallery-cat-id"));
+        const cat = state.cms.gallery.categories?.[idx];
+        if (!cat) return;
+        const oldId = cat.id;
+        const nextId = input.value
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]+/g, "-")
+          .replace(/^-|-$/g, "") || oldId;
+        input.value = nextId;
+        cat.id = nextId;
+        (state.cms.gallery.items || []).forEach((item) => {
+          if (item.category === oldId) item.category = nextId;
+        });
+        setDirty(true);
+        renderCurrentTab();
+      });
+    });
+
+    container.querySelectorAll("[data-del-gallery-cat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cats = state.cms.gallery.categories || [];
+        if (cats.length <= 1) {
+          toast("Keep at least one gallery category.", true);
+          return;
+        }
+        const idx = Number(btn.getAttribute("data-del-gallery-cat"));
+        const removed = cats[idx];
+        cats.splice(idx, 1);
+        const fallback = cats[0];
+        (state.cms.gallery.items || []).forEach((item) => {
+          if (item.category === removed.id) {
+            item.category = fallback.id;
+            item.categoryLabel = fallback.label;
+          }
+        });
+        setDirty(true);
+        renderCurrentTab();
+      });
+    });
+
     document.getElementById("add-gallery-item")?.addEventListener("click", () => {
+      const firstCat = state.cms.gallery.categories?.[0] || { id: "campus", label: "Campus & Play" };
       state.cms.gallery.items.unshift({
         id: `gal-${Date.now()}`,
         image: "assets/images/life-campus.jpg",
         caption: "New Campus Moment",
-        category: "campus",
-        categoryLabel: "Campus & Play",
+        category: firstCat.id,
+        categoryLabel: firstCat.label,
         featured: false,
       });
       setDirty(true);

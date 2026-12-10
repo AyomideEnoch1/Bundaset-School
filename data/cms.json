@@ -339,6 +339,25 @@
     "homeTitle": "Learning Beyond Classrooms",
     "pageBannerTitle": "Learning Beyond Classrooms",
     "pageBannerSubtitle": "Moments of joy, curiosity, creativity, and teamwork across Bundaset Junior School. Click any photo to view larger.",
+    "allLabel": "All Moments",
+    "categories": [
+      {
+        "id": "learning",
+        "label": "Classrooms & STEM"
+      },
+      {
+        "id": "campus",
+        "label": "Campus & Play"
+      },
+      {
+        "id": "sports",
+        "label": "Sports & Martial Arts"
+      },
+      {
+        "id": "arts",
+        "label": "Reading & Arts"
+      }
+    ],
     "items": [
       {
         "id": "gal-1",
