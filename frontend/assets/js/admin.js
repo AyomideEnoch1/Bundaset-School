@@ -183,30 +183,115 @@
   function renderOverview() {
     const c = state.cms;
     const s = state.submissions;
-    const newEnquiries = (s.admissions || []).filter((x) => x.status === "New").length;
-    const newContacts = (s.contacts || []).filter((x) => x.status === "New").length;
+    const p = state.portal || { parents: [], students: [], messages: [] };
+    const admissions = s.admissions || [];
+    const contacts = s.contacts || [];
+    const newsletter = s.newsletter || [];
+    const newEnquiries = admissions.filter((x) => x.status === "New").length;
+    const newContacts = contacts.filter((x) => x.status === "New").length;
     const publishedNews = (c.news || []).filter((n) => n.published).length;
+    const galleryCount = ((c.gallery && c.gallery.items) || []).length;
+    const slideCount = (c.heroSlides || []).length;
+    const wingCount = ((c.academics && c.academics.wings) || []).length;
+    const facilityCount = ((c.facilities && c.facilities.items) || []).length;
+    const studentCount = (p.students || []).length;
+    const parentCount = (p.parents || []).length;
+
+    const recentActivity = [
+      ...admissions.map((item) => ({
+        type: "Admission",
+        name: item.parentName || item.studentName || "Parent Enquiry",
+        detail: `${item.grade || "Junior School"} — ${item.status || "New"}`,
+        date: item.createdAt || "",
+      })),
+      ...contacts.map((item) => ({
+        type: "Contact",
+        name: item.name || "Website Visitor",
+        detail: item.subject || item.message || "General enquiry",
+        date: item.createdAt || "",
+      })),
+    ]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .slice(0, 4);
+
+    const activityHtml = recentActivity.length
+      ? `<div class="activity-list">${recentActivity
+          .map(
+            (item) => `
+            <div class="activity-row">
+              <span class="activity-pill ${item.type === "Admission" ? "pill-butter" : "pill-turq"}">${esc(item.type)}</span>
+              <div class="activity-body">
+                <strong>${esc(item.name)}</strong>
+                <span>${esc(item.detail)}</span>
+              </div>
+              <button type="button" class="btn-ghost-sm" data-jump-tab="inbox">View →</button>
+            </div>`
+          )
+          .join("")}</div>`
+      : `<div class="empty-state-box">
+          <div class="empty-state-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+          </div>
+          <h4>Inbox is all caught up</h4>
+          <p>New admission enquiries and parent contact messages from the live website will appear here automatically.</p>
+          <button type="button" class="btn-outline" data-jump-tab="inbox">Open Submissions Inbox →</button>
+        </div>`;
 
     return `
+      <section class="overview-hero">
+        <div class="overview-hero-main">
+          <img src="${esc(mediaUrl(c.site.logo || "assets/images/bundaset-logo.png"))}" alt="${esc(c.site.fullName)}" class="overview-hero-crest" />
+          <div class="overview-hero-text">
+            <span class="overview-eyebrow">CMS Workspace — 7 Live Pages Synced</span>
+            <h3>${esc(c.site.fullName)}</h3>
+            <p>${esc(c.site.motto)} — Manage branding, homepage sections, gallery photos, parent records, and enquiries from one place.</p>
+          </div>
+        </div>
+        <div class="overview-hero-actions">
+          <a href="index.html" target="_blank" rel="noopener" class="btn-butter">Open Live Website ↗</a>
+          <button type="button" class="btn-hero-ghost" data-jump-tab="inbox">Review Inbox (${newEnquiries + newContacts})</button>
+        </div>
+      </section>
+
       <div class="grid-4">
         <div class="kpi-card highlight">
-          <div class="kpi-label">Admission Enquiries</div>
-          <div class="kpi-value">${(s.admissions || []).length}</div>
+          <div class="kpi-top">
+            <div class="kpi-label">Admission Enquiries</div>
+            <span class="kpi-icon kpi-icon-butter">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${admissions.length}</div>
           <div class="kpi-sub">${newEnquiries} new awaiting review</div>
         </div>
         <div class="kpi-card highlight">
-          <div class="kpi-label">Contact Messages</div>
-          <div class="kpi-value">${(s.contacts || []).length}</div>
+          <div class="kpi-top">
+            <div class="kpi-label">Contact Messages</div>
+            <span class="kpi-icon kpi-icon-butter">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${contacts.length}</div>
           <div class="kpi-sub">${newContacts} unread messages</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Newsletter Subscribers</div>
-          <div class="kpi-value">${(s.newsletter || []).length}</div>
+          <div class="kpi-top">
+            <div class="kpi-label">Newsletter Subscribers</div>
+            <span class="kpi-icon kpi-icon-turq">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${newsletter.length}</div>
           <div class="kpi-sub">Active parent mailing list</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Gallery &amp; News</div>
-          <div class="kpi-value">${(c.gallery || []).items.length} / ${publishedNews}</div>
+          <div class="kpi-top">
+            <div class="kpi-label">Gallery &amp; News</div>
+            <span class="kpi-icon kpi-icon-turq">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${galleryCount} / ${publishedNews}</div>
           <div class="kpi-sub">Photos / published notices</div>
         </div>
       </div>
@@ -214,26 +299,150 @@
       <div class="panel">
         <div class="panel-header">
           <div>
+            <span class="panel-eyebrow">Content Modules</span>
             <h3>Website Content Coverage</h3>
-            <p>All 7 public pages pull directly from this CMS in real time.</p>
+            <p>Jump directly into any section below — changes publish instantly across all 7 public pages.</p>
           </div>
-          <a href="index.html" target="_blank" rel="noopener" class="btn-turquoise">Open Public Site ↗</a>
+          <button type="button" class="btn-outline" data-jump-tab="branding">Theme &amp; Identity →</button>
         </div>
-        <div class="grid-3">
-          <div class="sub-card">
-            <div class="sub-card-title">Branding &amp; Theme</div>
-            <p>Active School: <strong>${esc(c.site.fullName)}</strong><br/>Motto: <em>${esc(c.site.motto)}</em></p>
-            <button type="button" class="btn-outline" data-jump-tab="branding">Edit Branding →</button>
+        <div class="module-grid">
+          <article class="module-card">
+            <div class="module-card-top">
+              <span class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6Z"/></svg>
+              </span>
+              <span class="module-pill">Live Theme</span>
+            </div>
+            <h4>Branding &amp; Theme</h4>
+            <p><strong>${esc(c.site.fullName)}</strong> — Edit crest logo, motto, contact bar, and Turquoise &amp; Butter color tokens.</p>
+            <div class="module-card-foot">
+              <button type="button" class="module-link" data-jump-tab="branding">Edit Branding →</button>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div class="module-card-top">
+              <span class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+              </span>
+              <span class="module-pill">${slideCount} Slides</span>
+            </div>
+            <h4>Hero &amp; Highlights</h4>
+            <p>Update homepage carousel banners, call-to-action buttons, and the 5-card school highlights strip.</p>
+            <div class="module-card-foot">
+              <button type="button" class="module-link" data-jump-tab="hero">Manage Hero →</button>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div class="module-card-top">
+              <span class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+              </span>
+              <span class="module-pill">${wingCount} Wings</span>
+            </div>
+            <h4>Academics &amp; Calendar</h4>
+            <p>Configure Early Years and Primary wings, curriculum pillars, and term dates on the school calendar.</p>
+            <div class="module-card-foot">
+              <button type="button" class="module-link" data-jump-tab="academics">Edit Academics →</button>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div class="module-card-top">
+              <span class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>
+              </span>
+              <span class="module-pill">${facilityCount} Facilities / ${galleryCount} Photos</span>
+            </div>
+            <h4>Facilities &amp; Gallery</h4>
+            <p>Manage campus infrastructure showcases, gallery categories, and student life photography.</p>
+            <div class="module-card-foot">
+              <button type="button" class="module-link" data-jump-tab="gallery">Open Gallery →</button>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div class="module-card-top">
+              <span class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M10 6h8M10 10h8M10 14h4"/></svg>
+              </span>
+              <span class="module-pill">${publishedNews} Published</span>
+            </div>
+            <h4>Admissions &amp; News</h4>
+            <p>Publish school announcements, open-morning events, fee schedules, and admission steps.</p>
+            <div class="module-card-foot">
+              <button type="button" class="module-link" data-jump-tab="news">Manage News →</button>
+            </div>
+          </article>
+
+          <article class="module-card">
+            <div class="module-card-top">
+              <span class="module-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </span>
+              <span class="module-pill">${parentCount} Parents / ${studentCount} Pupils</span>
+            </div>
+            <h4>Parent Portal &amp; Inbox</h4>
+            <p>Manage parent accounts, attendance, grades, fee balances, and incoming website enquiries.</p>
+            <div class="module-card-foot">
+              <button type="button" class="module-link" data-jump-tab="portal">Manage Portal →</button>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="panel-eyebrow">Parent Submissions</span>
+              <h3>Recent Activity</h3>
+              <p>Latest enquiries and contact messages from the public site.</p>
+            </div>
+            <button type="button" class="btn-outline" data-jump-tab="inbox">All Submissions →</button>
           </div>
-          <div class="sub-card">
-            <div class="sub-card-title">Hero, Academics &amp; Facilities</div>
-            <p>${c.heroSlides.length} hero slides &bull; ${c.academics.wings.length} school wings &bull; ${c.facilities.items.length} core facilities</p>
-            <button type="button" class="btn-outline" data-jump-tab="hero">Manage Sections →</button>
+          ${activityHtml}
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <span class="panel-eyebrow">Live Health</span>
+              <h3>Publishing Readiness</h3>
+              <p>Quick status check of core website and portal data.</p>
+            </div>
+            <button type="button" class="btn-outline" data-jump-tab="security">Security →</button>
           </div>
-          <div class="sub-card">
-            <div class="sub-card-title">Parent Submissions</div>
-            <p>Review admission enquiries, contact messages, and newsletter signups in one inbox.</p>
-            <button type="button" class="btn-outline" data-jump-tab="inbox">Open Inbox →</button>
+          <div class="readiness-list">
+            <div class="readiness-item">
+              <div>
+                <strong>School Identity &amp; Crest</strong>
+                <span>${esc(c.site.fullName)}</span>
+              </div>
+              <span class="status-chip chip-ok">Active</span>
+            </div>
+            <div class="readiness-item">
+              <div>
+                <strong>Homepage Carousel &amp; Highlights</strong>
+                <span>${slideCount} slides configured</span>
+              </div>
+              <span class="status-chip chip-ok">Ready</span>
+            </div>
+            <div class="readiness-item">
+              <div>
+                <strong>Gallery &amp; News Feed</strong>
+                <span>${galleryCount} photos, ${publishedNews} published notices</span>
+              </div>
+              <span class="status-chip chip-ok">Live</span>
+            </div>
+            <div class="readiness-item">
+              <div>
+                <strong>Parent Portal Records</strong>
+                <span>${parentCount} parent accounts, ${studentCount} student profiles</span>
+              </div>
+              <span class="status-chip chip-ok">Connected</span>
+            </div>
           </div>
         </div>
       </div>`;
@@ -1584,12 +1793,18 @@
   /* ---------------------------------------------------------
      Auth & Shell Bootstrap
      --------------------------------------------------------- */
+  function closeMobileSidebar() {
+    document.getElementById("admin-sidebar").classList.remove("open");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (backdrop) backdrop.classList.remove("open");
+  }
+
   function switchTab(tab) {
     state.activeTab = tab;
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
     });
-    document.getElementById("admin-sidebar").classList.remove("open");
+    closeMobileSidebar();
     renderCurrentTab();
   }
 
@@ -1653,8 +1868,15 @@
   });
 
   document.getElementById("sidebar-toggle").addEventListener("click", () => {
-    document.getElementById("admin-sidebar").classList.toggle("open");
+    const isOpen = document.getElementById("admin-sidebar").classList.toggle("open");
+    const backdrop = document.getElementById("sidebar-backdrop");
+    if (backdrop) backdrop.classList.toggle("open", isOpen);
   });
+
+  const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+  if (sidebarBackdrop) {
+    sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+  }
 
   // Auto-check existing session on load
   loadDashboard().catch(() => {
