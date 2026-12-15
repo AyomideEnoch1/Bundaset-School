@@ -1,0 +1,15 @@
+{
+  "name": "bundaset-database",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone PostgreSQL schema, migrations, and seed utilities for Bundaset Junior School",
+  "scripts": {
+    "seed": "node seed.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

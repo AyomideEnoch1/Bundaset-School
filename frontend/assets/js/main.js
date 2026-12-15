@@ -246,9 +246,18 @@
   /* ---------------------------------------------------------
      5. Real API Submissions (Admissions, Contact, Newsletter)
      --------------------------------------------------------- */
+  function apiUrl(p) {
+    return typeof window.bundasetApiUrl === "function" ? window.bundasetApiUrl(p) : p;
+  }
+
+  function mediaUrl(p) {
+    return typeof window.bundasetMediaUrl === "function" ? window.bundasetMediaUrl(p) : p;
+  }
+
   async function postJson(url, payload) {
-    const res = await fetch(url, {
+    const res = await fetch(apiUrl(url), {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
@@ -362,10 +371,13 @@
     loginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
-        await postJson("/api/parent/login", {
+        const res = await postJson("/api/parent/login", {
           identifier: document.getElementById("portal-id").value,
           password: document.getElementById("portal-pass").value,
         });
+        if (res.token) {
+          try { sessionStorage.setItem("bundaset_parent_token", res.token); } catch {}
+        }
         loginFeedback.style.color = "#15803D";
         loginFeedback.textContent = "Signed in! Redirecting to Parent Portal...";
         window.location.href = "parent-portal.html";
@@ -444,10 +456,10 @@
 
     // Header & Footer Logo + Brand
     document.querySelectorAll(".brand-crest, .footer-crest").forEach((img) => {
-      if (s.logo) img.src = s.logo;
+      if (s.logo) img.src = mediaUrl(s.logo);
     });
     const favicon = document.querySelector('link[rel="icon"]');
-    if (favicon && s.logo) favicon.href = s.logo;
+    if (favicon && s.logo) favicon.href = mediaUrl(s.logo);
 
     document.querySelectorAll(".brand-name, .footer-brand-name").forEach((el) => {
       el.textContent = s.name;
@@ -520,7 +532,7 @@
         .map(
           (slide, idx) => `
           <article class="hero-slide ${idx === 0 ? "active" : ""}">
-            <img src="${esc(slide.image)}" alt="${esc(slide.alt)}" class="hero-bg" />
+            <img src="${esc(mediaUrl(slide.image))}" alt="${esc(slide.alt)}" class="hero-bg" />
             <div class="hero-overlay"></div>
             <div class="container hero-content">
               <h1 class="hero-title">
@@ -569,7 +581,7 @@
     if (cms.homeWelcome) {
       const w = cms.homeWelcome;
       const wImg = document.querySelector(".welcome-image");
-      if (wImg) wImg.src = w.image;
+      if (wImg) wImg.src = mediaUrl(w.image);
       const wEye = document.querySelector(".welcome-content .section-eyebrow");
       if (wEye) wEye.textContent = w.eyebrow;
       const wTitle = document.querySelector(".welcome-content .section-title");
@@ -606,7 +618,7 @@
         if (desc) desc.textContent = p.description;
       });
       const hImg = document.querySelector(".holistic-circle img");
-      if (hImg) hImg.src = a.holisticImage;
+      if (hImg) hImg.src = mediaUrl(a.holisticImage);
       const hTitle = document.querySelector(".holistic-badge h3");
       if (hTitle) hTitle.textContent = a.holisticTitle;
       const hSub = document.querySelector(".holistic-badge p");
@@ -626,7 +638,7 @@
         const img = card.querySelector(".facility-media img");
         const h3 = card.querySelector("h3");
         const p = card.querySelector("p");
-        if (img) img.src = item.image;
+        if (img) img.src = mediaUrl(item.image);
         if (h3) h3.textContent = item.title;
         if (p) p.textContent = item.shortDesc;
       });
@@ -647,7 +659,7 @@
           .map(
             (item, idx) => `
             <button type="button" class="gallery-item" data-gallery-index="${idx}" data-caption="${esc(item.caption)}">
-              <img src="${esc(item.image)}" alt="${esc(item.caption)}" />
+              <img src="${esc(mediaUrl(item.image))}" alt="${esc(item.caption)}" />
             </button>`
           )
           .join("");
@@ -667,7 +679,7 @@
     const splits = document.querySelectorAll(".inner-split");
     if (splits[0]) {
       const img = splits[0].querySelector(".inner-split-media img");
-      if (img) img.src = ab.storyImage;
+      if (img) img.src = mediaUrl(ab.storyImage);
       const eye = splits[0].querySelector(".section-eyebrow");
       if (eye) eye.textContent = ab.storyEyebrow;
       const title = splits[0].querySelector(".section-title");
@@ -697,7 +709,7 @@
 
     if (splits[1]) {
       const img = splits[1].querySelector(".inner-split-media img");
-      if (img) img.src = ab.leadershipImage;
+      if (img) img.src = mediaUrl(ab.leadershipImage);
       const title = splits[1].querySelector(".section-title");
       if (title) title.textContent = ab.leadershipTitle;
       const paras = splits[1].querySelectorAll(".prose-text");
@@ -718,7 +730,7 @@
       const sec = document.getElementById(wing.id);
       if (!sec) return;
       const img = sec.querySelector(".inner-split-media img");
-      if (img) img.src = wing.image;
+      if (img) img.src = mediaUrl(wing.image);
       const eye = sec.querySelector(".section-eyebrow");
       if (eye) eye.textContent = wing.eyebrow;
       const title = sec.querySelector(".section-title");
@@ -769,7 +781,7 @@
       const sec = document.getElementById(item.id);
       if (!sec) return;
       const img = sec.querySelector(".inner-split-media img");
-      if (img) img.src = item.image;
+      if (img) img.src = mediaUrl(item.image);
       const eye = sec.querySelector(".section-eyebrow");
       if (eye) eye.textContent = item.eyebrow;
       const title = sec.querySelector(".section-title");
@@ -870,7 +882,7 @@
           const displayLabel = catMap[item.category] || item.categoryLabel || item.category;
           return `
           <button type="button" class="gallery-card-full" data-category="${esc(item.category)}" data-caption="${esc(item.caption)}">
-            <img src="${esc(item.image)}" alt="${esc(item.caption)}" />
+            <img src="${esc(mediaUrl(item.image))}" alt="${esc(item.caption)}" />
             <div class="gallery-card-overlay"><span>${esc(displayLabel)}</span><strong>${esc(item.caption)}</strong></div>
           </button>`;
         })
@@ -903,9 +915,95 @@
     if (mapP && s.mapNote) mapP.textContent = s.mapNote;
   }
 
+  /* ---------------------------------------------------------
+     8. Scroll Header Elevation & Reveal Choreography
+     --------------------------------------------------------- */
+  let revealObserver = null;
+
+  function revealElement(el) {
+    if (!el || el.classList.contains("revealed")) return;
+    el.classList.add("revealed");
+    const delay = Number.parseInt(el.style.getPropertyValue("--reveal-delay") || "0", 10) || 0;
+    window.setTimeout(() => el.classList.add("reveal-done"), 680 + delay);
+    if (revealObserver) revealObserver.unobserve(el);
+  }
+
+  function revealVisibleInViewport() {
+    const cutoff = window.innerHeight * 0.96;
+    document.querySelectorAll("[data-reveal]:not(.revealed)").forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= cutoff) {
+        revealElement(el);
+      }
+    });
+  }
+
+  function tagRevealGroup(selector, direction = "up", stepMs = 80) {
+    document.querySelectorAll(selector).forEach((el, idx) => {
+      if (!el.hasAttribute("data-reveal")) {
+        el.setAttribute("data-reveal", direction);
+      }
+      el.style.setProperty("--reveal-delay", `${Math.min(idx, 6) * stepMs}ms`);
+    });
+  }
+
+  function refreshScrollReveals() {
+    tagRevealGroup(".welcome-media, .inner-split-media", "left", 0);
+    tagRevealGroup(".welcome-content, .inner-split-body", "right", 80);
+    tagRevealGroup(".section-header, .section-header-row", "up", 0);
+    tagRevealGroup(".stats-row .stat-item", "up", 65);
+    tagRevealGroup(".academics-cards .academic-card", "up", 80);
+    tagRevealGroup(".facilities-grid .facility-card", "up", 90);
+    tagRevealGroup(".gallery-strip .gallery-item", "up", 70);
+    tagRevealGroup(".cards-grid-3 .info-card, .cards-grid-4 .info-card", "up", 80);
+    tagRevealGroup(".gallery-grid-full .gallery-card-full", "up", 55);
+    tagRevealGroup(".holistic-collage-wrap, .admissions-banner", "scale", 40);
+
+    if (revealObserver) {
+      document.querySelectorAll("[data-reveal]:not(.revealed)").forEach((el) => {
+        revealObserver.observe(el);
+      });
+    }
+    revealVisibleInViewport();
+  }
+
+  function initScrollEffects() {
+    const header = document.querySelector(".main-header");
+    const syncHeader = () => {
+      if (header) header.classList.toggle("scrolled", window.scrollY > 20);
+    };
+    syncHeader();
+
+    document.documentElement.classList.add("reveal-ready");
+
+    if ("IntersectionObserver" in window) {
+      revealObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) revealElement(entry.target);
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+      );
+    }
+
+    refreshScrollReveals();
+
+    window.addEventListener(
+      "scroll",
+      () => {
+        syncHeader();
+        revealVisibleInViewport();
+      },
+      { passive: true }
+    );
+  }
+
+  initScrollEffects();
+
   async function hydrateFromCms() {
     try {
-      const res = await fetch("/api/cms", { cache: "no-store" });
+      const res = await fetch(apiUrl("/api/cms"), { cache: "no-store" });
       if (!res.ok) return;
       const json = await res.json();
       if (!json.ok || !json.data) return;
@@ -920,6 +1018,7 @@
       else if (page === "admissions.html") hydrateAdmissionsPage(liveCms);
       else if (page === "gallery.html") hydrateGalleryPage(liveCms);
       else if (page === "contact.html") hydrateContactPage(liveCms);
+      refreshScrollReveals();
     } catch {
       // Static HTML fallback remains visible if server API is unavailable
     }

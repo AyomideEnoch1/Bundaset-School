@@ -1,0 +1,14 @@
+{
+  "name": "bundaset-school",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bundaset Junior School — Decoupled 3-tier web platform (frontend/, backend/, database/)",
+  "scripts": {
+    "start": "node backend/server.js",
+    "start:backend": "cd backend && npm start",
+    "db:seed": "cd database && npm run seed"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

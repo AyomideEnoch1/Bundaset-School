@@ -43,14 +43,39 @@
     window.setTimeout(() => el.remove(), 3600);
   }
 
+  function apiUrl(p) {
+    return typeof window.bundasetApiUrl === "function" ? window.bundasetApiUrl(p) : p;
+  }
+
+  function mediaUrl(p) {
+    return typeof window.bundasetMediaUrl === "function" ? window.bundasetMediaUrl(p) : p;
+  }
+
+  function getParentToken() {
+    try { return sessionStorage.getItem("bundaset_parent_token") || ""; } catch { return ""; }
+  }
+
+  function setParentToken(token) {
+    try {
+      if (token) sessionStorage.setItem("bundaset_parent_token", token);
+      else sessionStorage.removeItem("bundaset_parent_token");
+    } catch {}
+  }
+
   async function api(url, options = {}) {
-    const res = await fetch(url, {
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    const token = getParentToken();
+    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+    if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(apiUrl(url), {
+      credentials: "include",
       ...options,
+      headers,
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+    if (!res.ok) {
+      if (res.status === 401) setParentToken("");
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
     return data;
   }
 
@@ -519,8 +544,8 @@
     }
 
     if (state.site?.logo) {
-      document.getElementById("sidebar-crest").src = state.site.logo;
-      document.getElementById("login-crest").src = state.site.logo;
+      document.getElementById("sidebar-crest").src = mediaUrl(state.site.logo);
+      document.getElementById("login-crest").src = mediaUrl(state.site.logo);
     }
     if (state.site?.name && state.site?.subtitle) {
       document.getElementById("sidebar-school-name").textContent = `${state.site.name} ${state.site.subtitle}`;
@@ -541,13 +566,14 @@
     const errEl = document.getElementById("parent-login-error");
     errEl.textContent = "";
     try {
-      await api("/api/parent/login", {
+      const loginRes = await api("/api/parent/login", {
         method: "POST",
         body: JSON.stringify({
           identifier: document.getElementById("parent-identifier").value,
           password: document.getElementById("parent-login-password").value,
         }),
       });
+      if (loginRes.token) setParentToken(loginRes.token);
       await loadPortal();
       toast("Welcome to the Bundaset Parent Portal!");
     } catch (err) {
@@ -557,6 +583,7 @@
 
   document.getElementById("parent-logout-btn").addEventListener("click", async () => {
     await api("/api/parent/logout", { method: "POST" }).catch(() => {});
+    setParentToken("");
     document.getElementById("parent-dashboard-view").hidden = true;
     document.getElementById("parent-login-view").hidden = false;
   });

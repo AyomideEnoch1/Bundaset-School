@@ -1,0 +1,15 @@
+{
+  "name": "bundaset-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone Node.js API backend for Bundaset Junior School (Website CMS, Submissions & Parent Portal)",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

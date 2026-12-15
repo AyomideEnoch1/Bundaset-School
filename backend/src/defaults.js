@@ -1,17 +1,42 @@
-const fs = require("fs");
-const path = require("path");
 const crypto = require("crypto");
 
-const ROOT = path.resolve(__dirname, "..");
-const DATA_DIR = path.join(ROOT, "data");
-const UPLOADS_DIR = path.join(ROOT, "assets", "images", "uploads");
-const CMS_FILE = path.join(DATA_DIR, "cms.json");
-const SUBMISSIONS_FILE = path.join(DATA_DIR, "submissions.json");
-const AUTH_FILE = path.join(DATA_DIR, "auth.json");
-const SESSIONS_FILE = path.join(DATA_DIR, "sessions.json");
+const DEFAULT_ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@bundaset.edu";
+const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "BundasetAdmin2026!";
+const DEFAULT_PARENT_EMAIL = process.env.PARENT_EMAIL || "parent@bundaset.edu";
+const DEFAULT_PARENT_PASSWORD = process.env.PARENT_PASSWORD || "BundasetParent2026!";
 
-const DEFAULT_ADMIN_EMAIL = "admin@bundaset.edu";
-const DEFAULT_ADMIN_PASSWORD = "BundasetAdmin2026!";
+const BUILTIN_MEDIA = [
+  "bundaset-logo.png",
+  "facility-classroom.jpg",
+  "facility-lab.jpg",
+  "facility-library.jpg",
+  "facility-transport.jpg",
+  "hero-academics.jpg",
+  "hero-campus.jpg",
+  "holistic-growth.jpg",
+  "life-arts.jpg",
+  "life-campus.jpg",
+  "life-coding.jpg",
+  "life-martial.jpg",
+  "life-sports.jpg",
+  "welcome-campus.jpg",
+].map((name) => ({
+  name,
+  path: `assets/images/${name}`,
+  isUpload: false,
+}));
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return { salt, hash };
+}
+
+function verifyPassword(password, salt, expectedHash) {
+  const candidate = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHash, "hex");
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
 
 const DEFAULT_CMS = {
   site: {
@@ -348,224 +373,131 @@ const DEFAULT_SUBMISSIONS = {
   newsletter: [],
 };
 
-function ensureDirs() {
-  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-  if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-
-function readJson(filePath, fallback) {
-  ensureDirs();
-  if (!fs.existsSync(filePath)) {
-    writeJsonAtomic(filePath, fallback);
-    return JSON.parse(JSON.stringify(fallback));
-  }
-  try {
-    const raw = fs.readFileSync(filePath, "utf8");
-    return JSON.parse(raw);
-  } catch {
-    return JSON.parse(JSON.stringify(fallback));
-  }
-}
-
-function writeJsonAtomic(filePath, data) {
-  ensureDirs();
-  const tmp = `${filePath}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
-  fs.renameSync(tmp, filePath);
-}
-
-function hashPassword(password, salt = crypto.randomBytes(16).toString("hex")) {
-  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-  return { salt, hash };
-}
-
-function verifyPassword(password, salt, expectedHash) {
-  const candidate = crypto.scryptSync(password, salt, 64);
-  const expected = Buffer.from(expectedHash, "hex");
-  if (candidate.length !== expected.length) return false;
-  return crypto.timingSafeEqual(candidate, expected);
-}
-
-function getAuthRecord() {
-  ensureDirs();
-  if (!fs.existsSync(AUTH_FILE)) {
-    const { salt, hash } = hashPassword(DEFAULT_ADMIN_PASSWORD);
-    const initial = {
-      email: DEFAULT_ADMIN_EMAIL,
-      name: "Bundaset Administrator",
-      salt,
-      hash,
-      updatedAt: new Date().toISOString(),
-    };
-    writeJsonAtomic(AUTH_FILE, initial);
-    return initial;
-  }
-  return readJson(AUTH_FILE, null);
-}
-
-function createSession(email) {
-  const sessions = readJson(SESSIONS_FILE, {});
-  const now = Date.now();
-  // Prune expired sessions
-  for (const key of Object.keys(sessions)) {
-    if (sessions[key].expiresAt < now) delete sessions[key];
-  }
-  const token = crypto.randomBytes(32).toString("hex");
-  sessions[token] = {
-    email,
-    createdAt: now,
-    expiresAt: now + 24 * 60 * 60 * 1000,
+function createInitialPortalData() {
+  const { salt, hash } = hashPassword(DEFAULT_PARENT_PASSWORD);
+  return {
+    parents: [
+      {
+        id: "par-1",
+        parentName: "Mrs. Grace Okafor",
+        email: DEFAULT_PARENT_EMAIL,
+        phone: "+1 (555) 284-1903",
+        relationship: "Mother / Primary Guardian",
+        salt,
+        hash,
+        childrenIds: ["BDS-2026-0101", "BDS-2026-0102"],
+        createdAt: new Date().toISOString(),
+      },
+    ],
+    students: [
+      {
+        studentId: "BDS-2026-0101",
+        fullName: "Daniel Okafor",
+        grade: "Primary Grade 2",
+        classTeacher: "Ms. Clara Mensah",
+        term: "Term 1 (2026–27)",
+        attendanceSummary: { presentDays: 56, totalDays: 58, lateDays: 1 },
+        recentAttendance: [
+          { date: "2026-12-10", status: "Present", note: "Arrived 7:50 AM — Reading Circle & Robotics" },
+          { date: "2026-12-09", status: "Present", note: "Arrived 7:48 AM" },
+          { date: "2026-12-08", status: "Late", note: "Arrived 8:15 AM (Traffic delay)" },
+          { date: "2026-12-07", status: "Present", note: "Arrived 7:45 AM" },
+          { date: "2026-12-04", status: "Present", note: "Sports Day Practice" },
+        ],
+        reportCard: {
+          subjects: [
+            { subject: "English & Phonics", score: 92, grade: "A", remark: "Confident reader; expresses ideas clearly." },
+            { subject: "Mathematics", score: 89, grade: "A", remark: "Strong mental arithmetic and problem solving." },
+            { subject: "Discovery Science", score: 94, grade: "A+", remark: "Curious and enthusiastic during lab experiments." },
+            { subject: "Digital Literacy & Coding", score: 91, grade: "A", remark: "Great teamwork in tablet robotics." },
+            { subject: "Creative Arts & Music", score: 87, grade: "B+", remark: "Imaginative drawings and joyful participation." },
+          ],
+          teacherComment: "Daniel is a thoughtful, respectful learner who helps classmates and shows strong curiosity across STEM and reading.",
+        },
+        fees: {
+          termFee: "$850.00",
+          paidAmount: "$850.00",
+          balance: "$0.00",
+          status: "Paid in Full",
+          dueDate: "2026-09-15",
+          invoices: [
+            { id: "INV-2026-101", title: "Term 1 Tuition & Learning Kit", amount: "$700.00", status: "Paid", date: "2026-09-04" },
+            { id: "INV-2026-114", title: "GPS Bus Transport (Term 1)", amount: "$150.00", status: "Paid", date: "2026-09-04" },
+          ],
+        },
+        dailyUpdates: [
+          { date: "2026-12-10", title: "Robotics Challenge Completed", note: "Daniel's group programmed the Dash robot through the maze with zero hints!" },
+          { date: "2026-12-08", title: "Weekly Spelling Star", note: "Scored 10/10 on this week's phonics spelling check." },
+        ],
+      },
+      {
+        studentId: "BDS-2026-0102",
+        fullName: "Hannah Okafor",
+        grade: "Kindergarten",
+        classTeacher: "Mrs. Ruth Adeyemi",
+        term: "Term 1 (2026–27)",
+        attendanceSummary: { presentDays: 57, totalDays: 58, lateDays: 0 },
+        recentAttendance: [
+          { date: "2026-12-10", status: "Present", note: "Arrived 7:50 AM — Finger Painting & Phonics" },
+          { date: "2026-12-09", status: "Present", note: "Arrived 7:48 AM" },
+          { date: "2026-12-08", status: "Present", note: "Arrived 7:55 AM" },
+          { date: "2026-12-07", status: "Present", note: "Arrived 7:45 AM" },
+          { date: "2026-12-04", status: "Present", note: "Outdoor Play & Storytime" },
+        ],
+        reportCard: {
+          subjects: [
+            { subject: "Early Phonics & Storytime", score: 95, grade: "A+", remark: "Loves story circles and recognizes all letter sounds." },
+            { subject: "Number Fun & Patterns", score: 90, grade: "A", remark: "Counts confidently and enjoys shape puzzles." },
+            { subject: "Art & Motor Skills", score: 93, grade: "A+", remark: "Neat coloring and expressive creative projects." },
+            { subject: "Social Habits & Sharing", score: 96, grade: "A+", remark: "Always kind, helpful, and cheerful with friends." },
+          ],
+          teacherComment: "Hannah brings warmth to our Kindergarten room every day and has blossomed in early reading and teamwork.",
+        },
+        fees: {
+          termFee: "$720.00",
+          paidAmount: "$500.00",
+          balance: "$220.00",
+          status: "Partial Balance",
+          dueDate: "2026-12-20",
+          invoices: [
+            { id: "INV-2026-102", title: "Kindergarten Term 1 Tuition (Deposit)", amount: "$500.00", status: "Paid", date: "2026-09-04" },
+            { id: "INV-2026-148", title: "Kindergarten Term 1 Balance", amount: "$220.00", status: "Due", date: "2026-12-20" },
+          ],
+        },
+        dailyUpdates: [
+          { date: "2026-12-10", title: "Watercolor Rainbow Project", note: "Hannah painted a bright rainbow and shared colors kindly at her table." },
+          { date: "2026-12-07", title: "Show & Tell", note: "Spoke confidently in front of the class about her favorite storybook." },
+        ],
+      },
+    ],
+    messages: [
+      {
+        id: "pmsg-1",
+        parentId: "par-1",
+        parentName: "Mrs. Grace Okafor",
+        studentId: "BDS-2026-0101",
+        studentName: "Daniel Okafor",
+        recipient: "Ms. Clara Mensah (Grade 2 Teacher)",
+        subject: "Early Pickup Note for Friday",
+        message: "Hello Ms. Mensah, Daniel will be picked up at 2:15 PM this Friday for a dental checkup.",
+        reply: "Noted with thanks, Mrs. Okafor! We will have Daniel packed and ready at the front reception at 2:15 PM.",
+        status: "Replied",
+        createdAt: "2026-12-08T10:15:00.000Z",
+        repliedAt: "2026-12-08T11:02:00.000Z",
+      },
+    ],
   };
-  writeJsonAtomic(SESSIONS_FILE, sessions);
-  return token;
 }
-
-function validateSession(token) {
-  if (!token) return null;
-  const sessions = readJson(SESSIONS_FILE, {});
-  const entry = sessions[token];
-  if (!entry) return null;
-  if (entry.expiresAt < Date.now()) {
-    delete sessions[token];
-    writeJsonAtomic(SESSIONS_FILE, sessions);
-    return null;
-  }
-  return entry;
-}
-
-function destroySession(token) {
-  if (!token) return;
-  const sessions = readJson(SESSIONS_FILE, {});
-  if (sessions[token]) {
-    delete sessions[token];
-    writeJsonAtomic(SESSIONS_FILE, sessions);
-  }
-}
-
-function getCmsData() {
-  const cms = readJson(CMS_FILE, DEFAULT_CMS);
-  if (cms.gallery && !Array.isArray(cms.gallery.categories)) {
-    cms.gallery.categories = JSON.parse(JSON.stringify(DEFAULT_CMS.gallery.categories));
-  }
-  if (cms.gallery && !cms.gallery.allLabel) {
-    cms.gallery.allLabel = DEFAULT_CMS.gallery.allLabel;
-  }
-  return cms;
-}
-
-function saveCmsData(nextCms) {
-  const current = getCmsData();
-  const merged = { ...current, ...nextCms };
-  writeJsonAtomic(CMS_FILE, merged);
-  return merged;
-}
-
-function resetCmsData() {
-  const fresh = JSON.parse(JSON.stringify(DEFAULT_CMS));
-  writeJsonAtomic(CMS_FILE, fresh);
-  return fresh;
-}
-
-function getSubmissions() {
-  return readJson(SUBMISSIONS_FILE, DEFAULT_SUBMISSIONS);
-}
-
-function addSubmission(type, payload) {
-  const submissions = getSubmissions();
-  if (!submissions[type]) submissions[type] = [];
-  const record = {
-    id: `${type.slice(0, 3)}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    ...payload,
-    status: type === "newsletter" ? "Active" : "New",
-    notes: "",
-    createdAt: new Date().toISOString(),
-  };
-  submissions[type].unshift(record);
-  writeJsonAtomic(SUBMISSIONS_FILE, submissions);
-  return record;
-}
-
-function updateSubmission(type, id, updates) {
-  const submissions = getSubmissions();
-  const list = submissions[type] || [];
-  const item = list.find((entry) => entry.id === id);
-  if (!item) return null;
-  if (typeof updates.status === "string") item.status = updates.status;
-  if (typeof updates.notes === "string") item.notes = updates.notes;
-  item.updatedAt = new Date().toISOString();
-  writeJsonAtomic(SUBMISSIONS_FILE, submissions);
-  return item;
-}
-
-function deleteSubmission(type, id) {
-  const submissions = getSubmissions();
-  const list = submissions[type] || [];
-  const next = list.filter((entry) => entry.id !== id);
-  if (next.length === list.length) return false;
-  submissions[type] = next;
-  writeJsonAtomic(SUBMISSIONS_FILE, submissions);
-  return true;
-}
-
-function updateAdminPassword(currentPassword, newPassword) {
-  const auth = getAuthRecord();
-  if (!verifyPassword(currentPassword, auth.salt, auth.hash)) {
-    return { ok: false, error: "Current password is incorrect." };
-  }
-  if (!newPassword || newPassword.length < 8) {
-    return { ok: false, error: "New password must be at least 8 characters." };
-  }
-  const { salt, hash } = hashPassword(newPassword);
-  auth.salt = salt;
-  auth.hash = hash;
-  auth.updatedAt = new Date().toISOString();
-  writeJsonAtomic(AUTH_FILE, auth);
-  return { ok: true };
-}
-
-function saveUploadedImage(filename, base64Data) {
-  ensureDirs();
-  const extMatch = String(filename || "").toLowerCase().match(/\.(png|jpg|jpeg|webp|gif|svg)$/);
-  const dataMatch = String(base64Data || "").match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
-  if (!dataMatch) {
-    return { ok: false, error: "Invalid image format. Upload PNG, JPG, WEBP, or GIF." };
-  }
-  const ext = extMatch ? extMatch[1] : dataMatch[1].replace("jpeg", "jpg");
-  const buffer = Buffer.from(dataMatch[2], "base64");
-  if (buffer.length > 5 * 1024 * 1024) {
-    return { ok: false, error: "Image exceeds 5 MB size limit." };
-  }
-  const safeBase = String(filename || "image")
-    .replace(/\.[^.]+$/, "")
-    .replace(/[^a-zA-Z0-9_-]/g, "-")
-    .slice(0, 40) || "upload";
-  const finalName = `${safeBase}-${Date.now()}.${ext}`;
-  const outPath = path.join(UPLOADS_DIR, finalName);
-  fs.writeFileSync(outPath, buffer);
-  return { ok: true, path: `assets/images/uploads/${finalName}` };
-}
-
-// Seed default files immediately when module loads
-getCmsData();
-getSubmissions();
-getAuthRecord();
 
 module.exports = {
   DEFAULT_ADMIN_EMAIL,
   DEFAULT_ADMIN_PASSWORD,
+  DEFAULT_PARENT_EMAIL,
+  DEFAULT_PARENT_PASSWORD,
+  BUILTIN_MEDIA,
   DEFAULT_CMS,
-  getAuthRecord,
+  DEFAULT_SUBMISSIONS,
+  createInitialPortalData,
+  hashPassword,
   verifyPassword,
-  createSession,
-  validateSession,
-  destroySession,
-  getCmsData,
-  saveCmsData,
-  resetCmsData,
-  getSubmissions,
-  addSubmission,
-  updateSubmission,
-  deleteSubmission,
-  updateAdminPassword,
-  saveUploadedImage,
 };

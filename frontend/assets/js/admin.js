@@ -53,14 +53,37 @@
     window.setTimeout(() => el.remove(), 3600);
   }
 
+  function apiUrl(p) {
+    return typeof window.bundasetApiUrl === "function" ? window.bundasetApiUrl(p) : p;
+  }
+
+  function mediaUrl(p) {
+    return typeof window.bundasetMediaUrl === "function" ? window.bundasetMediaUrl(p) : p;
+  }
+
+  function getAdminToken() {
+    try { return sessionStorage.getItem("bundaset_admin_token") || ""; } catch { return ""; }
+  }
+
+  function setAdminToken(token) {
+    try {
+      if (token) sessionStorage.setItem("bundaset_admin_token", token);
+      else sessionStorage.removeItem("bundaset_admin_token");
+    } catch {}
+  }
+
   async function api(url, options = {}) {
-    const res = await fetch(url, {
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+    const token = getAdminToken();
+    const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+    if (token && !headers.Authorization) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(apiUrl(url), {
+      credentials: "include",
       ...options,
+      headers,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
+      if (res.status === 401) setAdminToken("");
       throw new Error(data.error || `Request failed (${res.status})`);
     }
     return data;
@@ -143,7 +166,7 @@
       <div class="field">
         <label>${esc(label)}</label>
         <div class="image-field">
-          <img src="${esc(val)}" alt="${esc(label)}" class="image-thumb" data-preview="${esc(path)}" />
+          <img src="${esc(mediaUrl(val))}" alt="${esc(label)}" class="image-thumb" data-preview="${esc(path)}" />
           <div class="image-field-controls">
             <input type="text" data-bind="${esc(path)}" value="${esc(val)}" placeholder="assets/images/..." />
             <div class="image-btn-row">
@@ -981,7 +1004,7 @@
         setByPath(state.cms, path, input.value);
         setDirty(true);
         const preview = container.querySelector(`[data-preview="${CSS.escape(path)}"]`);
-        if (preview) preview.src = input.value;
+        if (preview) preview.src = mediaUrl(input.value);
         const picker = container.querySelector(`[data-color-picker="${CSS.escape(path)}"]`);
         if (picker && /^#[0-9a-fA-F]{6}$/.test(input.value)) picker.value = input.value;
       });
@@ -1502,7 +1525,7 @@
       .map(
         (m) => `
       <button type="button" class="media-choice" data-choose-path="${esc(m.path)}">
-        <img src="${esc(m.path)}" alt="${esc(m.name)}" />
+        <img src="${esc(mediaUrl(m.path))}" alt="${esc(m.name)}" />
         <span>${esc(m.name)}</span>
       </button>`
       )
@@ -1589,13 +1612,14 @@
     const errorEl = document.getElementById("login-error");
     errorEl.textContent = "";
     try {
-      await api("/api/auth/login", {
+      const authRes = await api("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({
           email: document.getElementById("login-email").value,
           password: document.getElementById("login-password").value,
         }),
       });
+      if (authRes.token) setAdminToken(authRes.token);
       await loadDashboard();
       toast("Signed in to Bundaset CMS.");
     } catch (err) {
@@ -1605,6 +1629,7 @@
 
   document.getElementById("logout-btn").addEventListener("click", async () => {
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setAdminToken("");
     document.getElementById("dashboard-view").hidden = true;
     document.getElementById("login-view").hidden = false;
   });
