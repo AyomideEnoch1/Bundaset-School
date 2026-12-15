@@ -3,12 +3,30 @@
 The project is split into three independent directories so the **Frontend**, **Backend**, and **Database** can be hosted on different platforms:
 
 ```text
-├── frontend/    # Static website, Admin CMS UI & Parent Portal UI (Vercel / Netlify / Cloudflare Pages)
+├── cloudflare/  # Cloudflare Worker + D1 API entrypoint (cloudflare/worker.js + wrangler.jsonc)
+├── frontend/    # Static website, Admin CMS UI & Parent Portal UI (Cloudflare Assets / Vercel / Netlify)
 ├── backend/     # Standalone Node.js REST API + CORS + Auth + Media server (Render / Railway / Fly.io / VPS)
-└── database/    # PostgreSQL schema, seed script & local JSON snapshots (Supabase / Neon / Railway Postgres)
+└── database/    # PostgreSQL + Cloudflare D1 schemas, seed script & local JSON snapshots
 ```
 
 ---
+
+## Option A: All-in-One Cloudflare Hosting (Workers Static Assets + D1)
+Everything (`frontend/`, `/api/*`, and D1 SQLite storage) runs on Cloudflare using `wrangler.jsonc`:
+
+1. Provision D1 database `bundaset-db` and apply [database/d1-schema.sql](database/d1-schema.sql):
+   ```bash
+   npx wrangler d1 execute bundaset-db --remote --file=database/d1-schema.sql
+   ```
+2. Deploy with `wrangler.jsonc` (`main: "cloudflare/worker.js"`, `assets.directory: "./frontend"`, `d1_databases` binding `DB`):
+   ```bash
+   npx wrangler deploy
+   ```
+3. Verify `https://<your-worker-subdomain>/api/health` returns `dbDriver: "cloudflare-d1"`.
+
+---
+
+## Option B: Split 3-Platform Hosting
 
 ## 1. Host the Database (`database/`)
 Recommended platforms: **Neon**, **Supabase**, **Railway Postgres**, or **Render Postgres**.
