@@ -31,7 +31,13 @@
     function goToSlide(index) {
       currentSlide = (index + slides.length) % slides.length;
       slides.forEach((slide, i) => slide.classList.toggle("active", i === currentSlide));
-      dots.forEach((dot, i) => dot.classList.toggle("active", i === currentSlide));
+      dots.forEach((dot, i) => {
+        dot.classList.remove("active");
+        if (i === currentSlide) {
+          void dot.offsetWidth;
+          dot.classList.add("active");
+        }
+      });
     }
 
     function startAutoplay() {
@@ -528,6 +534,7 @@
     const slidesWrap = document.getElementById("hero-slides");
     const dotsWrap = document.getElementById("hero-dots");
     if (slidesWrap && dotsWrap && Array.isArray(cms.heroSlides) && cms.heroSlides.length) {
+      const ratioStat = cms.homeWelcome?.stats?.[1]?.value || "1:12";
       slidesWrap.innerHTML = cms.heroSlides
         .map(
           (slide, idx) => `
@@ -535,6 +542,9 @@
             <img src="${esc(mediaUrl(slide.image))}" alt="${esc(slide.alt)}" class="hero-bg" />
             <div class="hero-overlay"></div>
             <div class="container hero-content">
+              <div class="hero-badge">
+                <span>Now Enrolling 2026–27 — Creche to Grade 5</span>
+              </div>
               <h1 class="hero-title">
                 ${esc(slide.titlePrefix)}<br />
                 ${esc(slide.titleHighlightPrefix)}<span class="text-gold">${esc(slide.titleHighlight)}</span>
@@ -547,6 +557,12 @@
                 <a href="${esc(slide.secondaryCtaHref)}" class="btn btn-outline-light">
                   ${esc(slide.secondaryCtaText)} <span class="arrow">→</span>
                 </a>
+              </div>
+              <div class="hero-trust-strip" aria-label="School highlights">
+                <span class="hero-trust-pill">${esc(ratioStat)} Ratio</span>
+                <span class="hero-trust-pill">Ages 1.5–11</span>
+                <span class="hero-trust-pill">GPS School Bus</span>
+                <span class="hero-trust-pill">Safe Campus</span>
               </div>
             </div>
           </article>`
@@ -562,6 +578,27 @@
 
       bindModalTriggers(slidesWrap);
       initHeroCarousel();
+    }
+
+    // 1b. Hero Floating Spotlight Card (hydrate from latest published Event/News)
+    const spotCard = document.getElementById("hero-spotlight-card");
+    if (spotCard && Array.isArray(cms.news)) {
+      const published = cms.news.filter((n) => n.published);
+      const featuredNews = published.find((n) => /event|open|tour/i.test(n.category || n.title || "")) || published[0];
+      if (featuredNews) {
+        const tagEl = document.getElementById("hero-spot-tag");
+        const dateEl = document.getElementById("hero-spot-date");
+        const titleEl = document.getElementById("hero-spot-title");
+        const descEl = document.getElementById("hero-spot-desc");
+        if (tagEl) tagEl.textContent = (featuredNews.category || "School Spotlight").toUpperCase();
+        if (dateEl) dateEl.textContent = featuredNews.date || "2026–27";
+        if (titleEl) titleEl.textContent = featuredNews.title;
+        if (descEl) descEl.textContent = featuredNews.summary;
+      }
+      const spotImg = document.getElementById("hero-spot-img");
+      if (spotImg && cms.homeWelcome?.image) {
+        spotImg.src = mediaUrl(cms.homeWelcome.image);
+      }
     }
 
     // 2. 5-Feature Strip

@@ -316,12 +316,11 @@ button { cursor: pointer; border: none; background: none; }
 .kpi-card {
   background: #FFFFFF;
   border: 1px solid var(--border);
-  border-top: 3px solid var(--turq-accent);
   border-radius: 10px;
   padding: 18px;
   min-width: 0;
 }
-.kpi-card.butter { border-top-color: var(--butter-hover); background-color: var(--butter-soft); }
+.kpi-card.butter { background-color: var(--butter-soft); }
 .kpi-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .kpi-value { font-family: var(--font-serif); font-size: 26px; font-weight: 700; color: var(--turq-dark); margin: 4px 0; }
 .kpi-sub { font-size: 12px; color: var(--body); }
@@ -437,7 +436,11 @@ button { cursor: pointer; border: none; background: none; }
 @media (max-width: 640px) {
   .portal-topbar { padding: 12px 16px; }
   .portal-content { padding: 16px 14px 44px; }
-  .grid-4 { grid-template-columns: 1fr; }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .kpi-card { padding: 14px; }
+  .kpi-label { font-size: 10.5px; letter-spacing: 0.05em; }
+  .kpi-value { font-size: 22px; }
+  .kpi-sub { font-size: 11px; }
   .panel, .student-banner { padding: 18px 16px; }
   .auth-card { padding: 24px 20px; }
 }
