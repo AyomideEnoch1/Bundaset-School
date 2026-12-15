@@ -277,29 +277,6 @@
         </article>
       </div>
 
-      <!-- Desktop Floating Spotlight Card -->
-      <div class="hero-spotlight-layer" aria-label="Campus Visit Spotlight">
-        <div class="container hero-spotlight-inner">
-          <aside class="hero-floating-card" id="hero-spotlight-card">
-            <div class="hero-spot-head">
-              <span class="hero-spot-tag" id="hero-spot-tag">UPCOMING OPEN MORNING</span>
-              <span class="hero-spot-date" id="hero-spot-date">Dec 18</span>
-            </div>
-            <div class="hero-spot-media">
-              <img src="assets/images/welcome-campus.jpg" alt="Bundaset Junior School Classroom" id="hero-spot-img" />
-              <span class="hero-spot-chip">Creche / Nursery / Primary</span>
-            </div>
-            <h2 class="hero-spot-title" id="hero-spot-title">Junior STEM &amp; Storytime Open Morning</h2>
-            <p class="hero-spot-desc" id="hero-spot-desc">
-              Tour our bright classrooms, meet our educators, and experience hands-on robotics &amp; phonics play.
-            </p>
-            <button type="button" class="hero-spot-btn" data-open-modal="admission-modal">
-              Book a Campus Tour <span class="arrow">→</span>
-            </button>
-          </aside>
-        </div>
-      </div>
-
       <!-- Carousel Arrows -->
       <button type="button" class="hero-arrow hero-arrow-prev" id="hero-prev" aria-label="Previous Slide">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
@@ -318,8 +295,12 @@
     </section>
 
     <!-- =========================================================
-         4. FLOATING 5-FEATURE STRIP
+         4. HERO-BELOW FLOW (Feature Strip + Newsletter Band)
+         Desktop: Feature Strip (order 1) -> Newsletter (order 2) -> Welcome
+         Mobile:  Newsletter (order 1) -> Feature Strip (order 2) -> Welcome
          ========================================================= -->
+    <div class="hero-below-flow">
+    <!-- FLOATING 5-FEATURE STRIP -->
     <section class="feature-strip-wrapper" aria-label="Key School Highlights">
       <div class="container">
         <div class="feature-strip-card">
@@ -396,6 +377,46 @@
         </div>
       </div>
     </section>
+
+    <!-- HOMEPAGE NEWSLETTER SECTION -->
+    <section class="home-newsletter-section" id="newsletter" aria-label="School Newsletter">
+      <div class="container">
+        <div class="home-newsletter-card">
+          <div class="home-newsletter-copy">
+            <div class="home-newsletter-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="2" y="4" width="20" height="16" rx="2.5" />
+                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+              </svg>
+            </div>
+            <div>
+              <span class="home-newsletter-eyebrow">SCHOOL NEWSLETTER</span>
+              <h2 class="home-newsletter-title">Stay Updated with Bundaset News &amp; Events</h2>
+              <p class="home-newsletter-desc">
+                Get term dates, open-morning invites, admission updates, and campus highlights delivered to your inbox.
+              </p>
+            </div>
+          </div>
+
+          <form class="home-newsletter-form" id="home-newsletter-form">
+            <div class="home-newsletter-input-row">
+              <input
+                type="email"
+                name="email"
+                placeholder="Enter your email address"
+                aria-label="Email address for school newsletter"
+                required
+              />
+              <button type="submit" class="btn btn-gold">
+                SUBSCRIBE <span class="arrow">→</span>
+              </button>
+            </div>
+            <p class="home-newsletter-feedback" id="home-newsletter-feedback" aria-live="polite"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+    </div>
 
     <!-- =========================================================
          5. WELCOME / ABOUT SECTION

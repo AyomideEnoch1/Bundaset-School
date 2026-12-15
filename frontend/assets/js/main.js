@@ -343,25 +343,33 @@
     });
   }
 
-  const newsletterForm = document.getElementById("newsletter-form");
-  const newsletterFeedback = document.getElementById("newsletter-feedback");
-  if (newsletterForm && newsletterFeedback) {
-    newsletterForm.addEventListener("submit", async (e) => {
+  function bindNewsletterForm(formId, feedbackId) {
+    const form = document.getElementById(formId);
+    const feedback = document.getElementById(feedbackId);
+    if (!form || !feedback) return;
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const emailInput = newsletterForm.querySelector('input[type="email"]');
+      const emailInput = form.querySelector('input[type="email"]');
       try {
         const res = await postJson("/api/submissions/newsletter", { email: emailInput?.value || "" });
-        newsletterFeedback.style.color = "#FDE68A";
-        newsletterFeedback.textContent = res.duplicate
+        feedback.classList.remove("is-error");
+        feedback.classList.add("is-success");
+        if (feedbackId === "newsletter-feedback") feedback.style.color = "#FDE68A";
+        feedback.textContent = res.duplicate
           ? "You are already subscribed to Bundaset updates!"
           : "Subscribed to Bundaset updates!";
-        newsletterForm.reset();
+        form.reset();
       } catch (err) {
-        newsletterFeedback.style.color = "#FECACA";
-        newsletterFeedback.textContent = err.message;
+        feedback.classList.remove("is-success");
+        feedback.classList.add("is-error");
+        if (feedbackId === "newsletter-feedback") feedback.style.color = "#FECACA";
+        feedback.textContent = err.message;
       }
     });
   }
+
+  bindNewsletterForm("newsletter-form", "newsletter-feedback");
+  bindNewsletterForm("home-newsletter-form", "home-newsletter-feedback");
 
   const loginForm = document.getElementById("login-form");
   const loginFeedback = document.getElementById("login-feedback");
@@ -578,27 +586,6 @@
 
       bindModalTriggers(slidesWrap);
       initHeroCarousel();
-    }
-
-    // 1b. Hero Floating Spotlight Card (hydrate from latest published Event/News)
-    const spotCard = document.getElementById("hero-spotlight-card");
-    if (spotCard && Array.isArray(cms.news)) {
-      const published = cms.news.filter((n) => n.published);
-      const featuredNews = published.find((n) => /event|open|tour/i.test(n.category || n.title || "")) || published[0];
-      if (featuredNews) {
-        const tagEl = document.getElementById("hero-spot-tag");
-        const dateEl = document.getElementById("hero-spot-date");
-        const titleEl = document.getElementById("hero-spot-title");
-        const descEl = document.getElementById("hero-spot-desc");
-        if (tagEl) tagEl.textContent = (featuredNews.category || "School Spotlight").toUpperCase();
-        if (dateEl) dateEl.textContent = featuredNews.date || "2026–27";
-        if (titleEl) titleEl.textContent = featuredNews.title;
-        if (descEl) descEl.textContent = featuredNews.summary;
-      }
-      const spotImg = document.getElementById("hero-spot-img");
-      if (spotImg && cms.homeWelcome?.image) {
-        spotImg.src = mediaUrl(cms.homeWelcome.image);
-      }
     }
 
     // 2. 5-Feature Strip
